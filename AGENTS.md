@@ -19,6 +19,11 @@ These instructions apply across the EMS npm workspace. Run the commands below fr
 - Use the existing frontend notification components and patterns consistently throughout EMS. Ask for confirmation before sensitive or destructive actions, report failures with error notifications, communicate relevant status with informational notifications, and acknowledge completed actions with success notifications.
 - Add the applicable notifications when implementing new features. Follow existing patterns for placement, appearance, and wording.
 
+## Date format
+
+- Display all user-facing dates in `DD/MM/YYYY` format with leading zeros, for example `05/02/2026`. Apply this consistently across screens, date controls, notifications, reports, and human-readable exports.
+- Preserve the date formats required by APIs, database storage, and machine-readable integrations. Format dates for display at the presentation layer.
+
 ## Development and verification
 
 - Run `npm run dev` to start both apps. Use `npm run dev:backend` or `npm run dev:frontend` to start one.

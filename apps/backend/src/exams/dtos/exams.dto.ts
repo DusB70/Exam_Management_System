@@ -1,5 +1,6 @@
 import {
   IsInt,
+  IsIn,
   IsString,
   IsNotEmpty,
   IsPositive,
@@ -9,6 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { TIMETABLE_COMPONENTS, TimetableComponent } from '@ems/shared';
 
 export class CreateExamDto {
   @IsInt()
@@ -104,6 +106,10 @@ export class ScheduleExamDto {
 }
 
 export class TimetableItemDto {
+  @IsOptional()
+  @IsIn(TIMETABLE_COMPONENTS)
+  component?: TimetableComponent;
+
   @IsString()
   @IsOptional()
   batch?: string;

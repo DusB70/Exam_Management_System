@@ -134,6 +134,16 @@ describe('ImportsService', () => {
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['Enrollment Date', 'Enrollment Date is required.'],
+      ['University Email', 'University Email is required.'],
+    ])('rejects a student with an empty %s', async (field, message) => {
+      mockXlsxParserService.parseBuffer.mockReturnValue([{ ...studentRow, [field]: '' }]);
+
+      await expect(service.importStudents(Buffer.from(''), 99)).rejects.toThrow(message);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
     it('should import a student with an enrolled degree and write an audit log', async () => {
       mockXlsxParserService.parseBuffer.mockReturnValue([studentRow]);
       mockPrismaService.degree.findFirst.mockResolvedValue({ degree_id: 2 });
@@ -452,7 +462,7 @@ describe('ImportsService', () => {
       expect(res.rows[0].errors).toContain('Index number "TG/2021/101" is already in use.');
       expect(res.rows[0].errors).toContain('Enrolled degree "UNKNOWN" not found in system.');
       expect(res.rows[0].errors).toContain(
-        'Enrollment Date must be an Excel date or use YYYY-MM-DD.',
+        'Enter a valid Enrollment Date in DD/MM/YYYY format or use an Excel date.',
       );
       expect(res.rows[0].errors).toContain('University Email must be a valid email address.');
     });
@@ -469,6 +479,8 @@ describe('ImportsService', () => {
           fullName: 'Kavindu Perera',
           nameWithInitials: 'K. Perera',
           email: 'kavindu@std.ems.edu',
+          enrollmentDate: '01/09/2022',
+          universityEmail: 'student@university.example',
           nicNo: '200115603499',
           dateOfBirth: '2001-05-18',
           phoneNumber: '+94712345678',

@@ -22,13 +22,13 @@ export class StudentProfileDto {
   @IsNotEmpty({ message: 'Index number is required' })
   indexNumber!: string;
 
-  @IsOptional()
+  @IsNotEmpty({ message: 'Enrollment date is required' })
   @IsDateString({ strict: true })
-  enrollmentDate?: string | null;
+  enrollmentDate!: string;
 
-  @IsOptional()
+  @IsNotEmpty({ message: 'University email is required' })
   @IsEmail()
-  universityEmail?: string | null;
+  universityEmail!: string;
 
   @IsInt()
   degreeId!: number;

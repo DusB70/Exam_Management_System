@@ -2,8 +2,10 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { TIMETABLE_COMPONENTS, TimetableComponent } from '@ems/shared';
 import * as XLSX from 'xlsx';
 import {
+  TimetableItemDto,
   CreateExamDto,
   UpdateExamDto,
   CreateHallDto,
@@ -68,7 +70,7 @@ export function formatToDDMMYYYY(dateVal: any): string {
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = String(d.getUTCMonth() + 1).padStart(2, '0');
   const year = d.getUTCFullYear();
-  return `${day}-${month}-${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 @Injectable()
@@ -485,143 +487,11 @@ export class ExamsService {
 
   async saveBatchTimetable(
     batch: string,
-    items: any[],
+    items: TimetableItemDto[],
     executorId: number,
     globalExamName?: string,
   ) {
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      throw new BadRequestException(
-        'Please provide at least one course timetable entry with a valid exam date before saving.',
-      );
-    }
-
-    const results = [];
-    try {
-      for (const item of items) {
-        const courseId = Number(item.courseId);
-        if (isNaN(courseId) || courseId <= 0) {
-          throw new BadRequestException('Invalid course selection provided for timetable entry.');
-        }
-
-        if (!item.examDate) {
-          throw new BadRequestException(
-            'Please specify an examination date for all entered courses.',
-          );
-        }
-
-        const parsedDate = parseFlexibleDate(item.examDate);
-        if (!parsedDate) {
-          throw new BadRequestException(
-            `Invalid examination date '${item.examDate}' provided. Please enter dates in DD-MM-YYYY format (e.g. 15-10-2026).`,
-          );
-        }
-
-        const existing = await this.prisma.examTimetable.findFirst({
-          where: { batch, course_id: courseId },
-        });
-
-        const examName =
-          (globalExamName && String(globalExamName).trim()) ||
-          (item.examName && String(item.examName).trim()) ||
-          'End Semester Examination 2026';
-        const startTime = item.startTime || '09:00 AM';
-        const endTime = item.endTime || '12:00 PM';
-        const venue = item.venue || 'Main Exam Hall A';
-
-        if (existing) {
-          const updated = await this.prisma.examTimetable.update({
-            where: { timetable_id: existing.timetable_id },
-            data: {
-              batch,
-              exam_name: examName,
-              exam_date: parsedDate,
-              start_time: startTime,
-              end_time: endTime,
-              venue,
-              is_dirty: true,
-            } as any,
-          });
-          results.push(updated);
-        } else {
-          const created = await this.prisma.examTimetable.create({
-            data: {
-              batch,
-              course_id: courseId,
-              exam_name: examName,
-              exam_date: parsedDate,
-              start_time: startTime,
-              end_time: endTime,
-              venue,
-              is_published: false,
-              is_dirty: true,
-            } as any,
-          });
-          results.push(created);
-        }
-
-        // Upsert publishing progress entry for this course to associate batch
-        await this.prisma.coursePublishingProgress.upsert({
-          where: { course_id: courseId },
-          update: { batch },
-          create: { course_id: courseId, batch, exam_held: 'PENDING' },
-        });
-      }
-
-      // Handle removed courses during editing
-      const savedCourseIds = items.map((i) => Number(i.courseId)).filter(Boolean);
-      if (savedCourseIds.length > 0) {
-        const sampleCourse = await this.prisma.course.findUnique({
-          where: { course_id: savedCourseIds[0] },
-        });
-        if (sampleCourse) {
-          const removedTimetables = await this.prisma.examTimetable.findMany({
-            where: {
-              batch,
-              course: { semester: sampleCourse.semester },
-              course_id: { notIn: savedCourseIds },
-            },
-            select: { timetable_id: true, course_id: true },
-          });
-
-          if (removedTimetables.length > 0) {
-            const removedIds = removedTimetables.map((t) => t.timetable_id);
-            const removedCourseIds = removedTimetables.map((t) => t.course_id);
-
-            await this.prisma.examTimetable.deleteMany({
-              where: { timetable_id: { in: removedIds } },
-            });
-
-            for (const cId of removedCourseIds) {
-              const count = await this.prisma.examTimetable.count({ where: { course_id: cId } });
-              if (count === 0) {
-                await this.prisma.coursePublishingProgress.deleteMany({
-                  where: { course_id: cId },
-                });
-              }
-            }
-          }
-        }
-      }
-
-      await this.auditService.logAction(
-        executorId,
-        'EXAM_TIMETABLE_SAVE',
-        'exam_timetables',
-        batch,
-        null,
-        { count: results.length },
-      );
-
-      return results;
-    } catch (err: any) {
-      if (err instanceof BadRequestException) {
-        throw err;
-      }
-      throw new BadRequestException(
-        err.message ||
-          'Failed to save timetable entries. Please check the course dates and times and try again.',
-      );
-    }
+    return this.saveTimetable(items, executorId, { batch, examName: globalExamName });
   }
 
   async deleteBatchTimetable(batch: string, semester?: string, executorId?: number) {
@@ -711,105 +581,117 @@ export class ExamsService {
     return existing;
   }
 
-  async saveBulkTimetable(items: any[], executorId: number) {
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      throw new BadRequestException(
-        'Please provide at least one valid timetable entry before saving.',
-      );
-    }
+  async saveBulkTimetable(items: TimetableItemDto[], executorId: number) {
+    return this.saveTimetable(items, executorId);
+  }
 
-    const results = [];
-    try {
-      for (const item of items) {
-        const courseId = Number(item.courseId);
-        if (isNaN(courseId) || courseId <= 0) {
-          throw new BadRequestException('Invalid course selection provided for timetable entry.');
-        }
+  private async saveTimetable(
+    items: TimetableItemDto[],
+    executorId: number,
+    group?: { batch: string; examName?: string },
+  ) {
+    if (!items?.length) throw new BadRequestException('Please enter at least one exam date.');
 
-        const batch = item.batch
-          ? String(item.batch)
-              .trim()
-              .replace(/^batch\s+/i, '')
-          : '21/22';
-
-        if (!item.examDate) {
-          throw new BadRequestException(
-            'Please specify an examination date for all entered courses.',
-          );
-        }
-
-        const parsedDate = parseFlexibleDate(item.examDate);
-        if (!parsedDate) {
-          throw new BadRequestException(
-            `Invalid examination date '${item.examDate}' provided. Please enter dates in DD-MM-YYYY format (e.g. 15-10-2026).`,
-          );
-        }
-
-        const existing = await this.prisma.examTimetable.findFirst({
-          where: { batch, course_id: courseId },
-        });
-
-        const examName = item.examName || 'End Semester Examination 2026';
-        const startTime = item.startTime || '09:00 AM';
-        const endTime = item.endTime || '12:00 PM';
-        const venue = item.venue || 'Main Exam Hall A';
-
-        if (existing) {
-          const updated = await this.prisma.examTimetable.update({
-            where: { timetable_id: existing.timetable_id },
-            data: {
-              batch,
-              exam_name: examName,
-              exam_date: parsedDate,
-              start_time: startTime,
-              end_time: endTime,
-              venue,
-              is_dirty: true,
-            } as any,
-          });
-          results.push(updated);
-        } else {
-          const created = await this.prisma.examTimetable.create({
-            data: {
-              batch,
-              course_id: courseId,
-              exam_name: examName,
-              exam_date: parsedDate,
-              start_time: startTime,
-              end_time: endTime,
-              venue,
-              is_published: false,
-              is_dirty: true,
-            } as any,
-          });
-          results.push(created);
-        }
-
-        await this.prisma.coursePublishingProgress.upsert({
-          where: { course_id: courseId },
-          update: { batch },
-          create: { course_id: courseId, batch, exam_held: 'PENDING' },
-        });
+    const components = new Map<string, Set<TimetableComponent>>();
+    const rows = items.map((item) => {
+      const batch = (group?.batch || item.batch || '21/22').trim().replace(/^batch\s+/i, '');
+      const course_id = Number(item.courseId);
+      const exam_date = parseFlexibleDate(item.examDate);
+      if (!exam_date || !Number.isInteger(course_id) || course_id <= 0) {
+        throw new BadRequestException('Each entry requires a valid course and exam date.');
       }
-
-      await this.auditService.logAction(
-        executorId,
-        'EXAM_TIMETABLE_BULK_SAVE',
-        'exam_timetables',
-        'BULK',
-        null,
-        { count: results.length },
-      );
-
-      return results;
-    } catch (err: any) {
-      if (err instanceof BadRequestException) {
-        throw err;
+      const component = item.component ?? 'Single';
+      const key = JSON.stringify([batch, course_id]);
+      const selected = components.get(key) ?? new Set<TimetableComponent>();
+      if (!TIMETABLE_COMPONENTS.includes(component) || selected.has(component)) {
+        throw new BadRequestException(
+          'Choose a distinct exam component for each sitting of a subject.',
+        );
       }
-      throw new BadRequestException(
-        err.message || 'Failed to save timetable entries. Please check the entries and try again.',
-      );
-    }
+      selected.add(component);
+      if (selected.size > 1 && (selected.has('Single') || selected.has('T+P'))) {
+        throw new BadRequestException(
+          'Schedule theory and practical separately or as one combined sitting.',
+        );
+      }
+      components.set(key, selected);
+      return {
+        batch,
+        course_id,
+        component,
+        exam_date,
+        exam_name:
+          group?.examName?.trim() || item.examName?.trim() || 'End Semester Examination 2026',
+        start_time: item.startTime || '09:00 AM',
+        end_time: item.endTime || '12:00 PM',
+        venue: item.venue || 'Main Exam Hall A',
+        is_dirty: true,
+      };
+    });
+
+    const results = await this.prisma.$transaction(
+      async (tx) => {
+        const saved = [];
+        for (const row of rows) {
+          const { batch, course_id, component } = row;
+          // An incremental import of T or P keeps its complementary sitting.
+          const incompatible =
+            component === 'T' || component === 'P'
+              ? ['Single', 'T+P']
+              : TIMETABLE_COMPONENTS.filter((other) => other !== component);
+          await tx.examTimetable.deleteMany({
+            where: { batch, course_id, component: { in: incompatible } },
+          });
+          saved.push(
+            await tx.examTimetable.upsert({
+              where: { batch_course_id_component: { batch, course_id, component } },
+              create: row,
+              update: row,
+            }),
+          );
+          await tx.coursePublishingProgress.upsert({
+            where: { course_id },
+            update: { batch },
+            create: { course_id, batch, exam_held: 'PENDING' },
+          });
+        }
+        if (group) {
+          const course = await tx.course.findUniqueOrThrow({
+            where: { course_id: rows[0].course_id },
+          });
+          const removed = await tx.examTimetable.findMany({
+            where: {
+              batch: group.batch,
+              course: { semester: course.semester },
+              timetable_id: { notIn: saved.map((entry) => entry.timetable_id) },
+            },
+            select: { timetable_id: true, course_id: true },
+          });
+          if (removed.length) {
+            await tx.examTimetable.deleteMany({
+              where: { timetable_id: { in: removed.map((entry) => entry.timetable_id) } },
+            });
+            await tx.coursePublishingProgress.deleteMany({
+              where: {
+                course_id: { in: removed.map((entry) => entry.course_id) },
+                course: { timetables: { none: {} } },
+              },
+            });
+          }
+        }
+        return saved;
+      },
+      { isolationLevel: 'Serializable', timeout: 120000 },
+    );
+    await this.auditService.logAction(
+      executorId,
+      group ? 'EXAM_TIMETABLE_SAVE' : 'EXAM_TIMETABLE_BULK_SAVE',
+      'exam_timetables',
+      group?.batch || 'bulk',
+      null,
+      { count: results.length },
+    );
+    return results;
   }
 
   async validateExcelTimetable(
@@ -879,6 +761,10 @@ export class ExamsService {
       const endKey = Object.keys(row).find((k) => /end/i.test(k));
       const venueKey = Object.keys(row).find((k) => /venue|hall|location/i.test(k));
 
+      const componentKey = Object.keys(row).find((k) => k.trim().toLowerCase() === 'component');
+      const component = String(componentKey ? row[componentKey] || 'Single' : 'Single').trim();
+      if (!TIMETABLE_COMPONENTS.some((value) => value === component))
+        rowErrors.push('Component must be Single, T, P or T+P.');
       const rawBatch =
         (batchKey && row[batchKey] ? String(row[batchKey]).trim() : '') || batch || '21/22';
       const rawSemester =
@@ -944,6 +830,7 @@ export class ExamsService {
         batch: cleanBatch || '21/22',
         semester: cleanSemester || (matchedCourse ? matchedCourse.semester : '1.1'),
         examName: rawExamName || 'End Semester Examination 2026',
+        component,
         courseCode: rawCode,
         courseName: matchedCourse ? matchedCourse.course_name : 'Unknown Course',
         courseId: matchedCourse ? matchedCourse.course_id : null,
@@ -992,6 +879,7 @@ export class ExamsService {
         batch: r.batch,
         semester: r.semester,
         courseId: r.courseId,
+        component: r.component,
         examName: r.examName,
         examDate: r.examDate,
         startTime: r.startTime,

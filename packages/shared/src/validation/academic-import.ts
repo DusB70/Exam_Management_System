@@ -10,7 +10,14 @@ export function parseGpaStatus(value: string): 'GPA' | 'Non-GPA' | undefined {
   if (['nongpa', 'false'].includes(key)) return 'Non-GPA';
 }
 
+export function formatEnrollmentDate(value: string): string {
+  return value.replace(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/, '$3/$2/$1');
+}
+
 export function parseEnrollmentDate(value: string): string | undefined {
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+    value = value.split('/').reverse().join('-');
+  }
   // Excel's default date system includes a fictitious leap day at serial 60.
   if (/^\d{1,7}$/.test(value)) {
     const serial = Number(value);
@@ -32,11 +39,15 @@ export function getStudentImportProfileErrors(
   enrollmentDate?: string,
 ): string[] {
   const errors: string[] = [];
-  if (universityEmail && !universityEmailSchema.safeParse(universityEmail).success) {
+  if (!universityEmail) {
+    errors.push('University Email is required.');
+  } else if (!universityEmailSchema.safeParse(universityEmail).success) {
     errors.push('University Email must be a valid email address.');
   }
-  if (rawEnrollmentDate && !enrollmentDate) {
-    errors.push('Enrollment Date must be an Excel date or use YYYY-MM-DD.');
+  if (!rawEnrollmentDate) {
+    errors.push('Enrollment Date is required.');
+  } else if (!enrollmentDate) {
+    errors.push('Enter a valid Enrollment Date in DD/MM/YYYY format or use an Excel date.');
   }
   return errors;
 }

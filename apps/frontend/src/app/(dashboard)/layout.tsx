@@ -124,6 +124,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       case UserRole.LECTURER:
         return [
           ...common,
+          ...(user.isHead
+            ? [{ name: 'Lecturer Assignment', href: '/lecturer-assignment', icon: Users }]
+            : []),
           { name: 'Student Directory', href: '/students', icon: Users },
           { name: 'Marks Registry', href: '/marks', icon: FileSpreadsheet },
           { name: 'Reports Panel', href: '/reports', icon: FileBarChart },

@@ -209,9 +209,7 @@ export class UsersService {
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
             university_email: studentProfile.universityEmail,
-            enrollment_date: studentProfile.enrollmentDate
-              ? new Date(studentProfile.enrollmentDate)
-              : studentProfile.enrollmentDate,
+            enrollment_date: new Date(studentProfile.enrollmentDate),
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',
@@ -418,9 +416,7 @@ export class UsersService {
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
             university_email: studentProfile.universityEmail,
-            enrollment_date: studentProfile.enrollmentDate
-              ? new Date(studentProfile.enrollmentDate)
-              : studentProfile.enrollmentDate,
+            enrollment_date: new Date(studentProfile.enrollmentDate),
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',
@@ -429,9 +425,7 @@ export class UsersService {
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
             university_email: studentProfile.universityEmail,
-            enrollment_date: studentProfile.enrollmentDate
-              ? new Date(studentProfile.enrollmentDate)
-              : studentProfile.enrollmentDate,
+            enrollment_date: new Date(studentProfile.enrollmentDate),
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',

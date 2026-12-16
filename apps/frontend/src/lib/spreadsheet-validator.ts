@@ -345,6 +345,12 @@ export async function validateStudentsSpreadsheetLocally(
   if (!hasMatchingHeader(headerRow, ['nicno', 'nic_no', 'nic no', 'nic', 'nicnumber'])) {
     headerErrors.push("Missing required column header 'nicNo'");
   }
+  const normalizedHeaders = headerRow.map(normalizeKey);
+  for (const key of ['enrollmentDate', 'universityEmail']) {
+    if (!normalizedHeaders.includes(normalizeKey(key))) {
+      headerErrors.push(`Missing required column header '${key}'`);
+    }
+  }
   if (!hasMatchingHeader(headerRow, ['dateofbirth', 'date_of_birth', 'date of birth', 'dob'])) {
     headerErrors.push("Missing required column header 'dateOfBirth'");
   }

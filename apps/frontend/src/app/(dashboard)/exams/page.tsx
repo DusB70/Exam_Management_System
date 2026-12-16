@@ -1,6 +1,7 @@
 'use client';
 
 import LatticeLoader from '@/components/ui/lattice-loader';
+import { TIMETABLE_COMPONENTS } from '@ems/shared';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -96,7 +97,7 @@ function formatToDDMMYYYY(dateVal: any): string {
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = String(d.getUTCMonth() + 1).padStart(2, '0');
   const year = d.getUTCFullYear();
-  return `${day}-${month}-${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 function formatToYYYYMMDD(dateVal: any): string {
@@ -601,7 +602,7 @@ export default function ExamsManagementPage() {
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
 
   // Manual Form State: { [courseId]: { examDate, startTime, endTime, venue } }
-  const [manualInputs, setManualInputs] = useState<Record<number, any>>({});
+  const [manualInputs, setManualInputs] = useState<Record<string, any>>({});
 
   // ==========================================
   // DATA QUERIES
@@ -735,6 +736,12 @@ export default function ExamsManagementPage() {
           const endKey = Object.keys(row).find((k) => /end/i.test(k));
           const venueKey = Object.keys(row).find((k) => /venue|hall|location/i.test(k));
 
+          const componentKey = Object.keys(row).find(
+            (key) => key.trim().toLowerCase() === 'component',
+          );
+          const component = String(componentKey ? row[componentKey] || 'Single' : 'Single').trim();
+          if (!TIMETABLE_COMPONENTS.some((value) => value === component))
+            rowErrors.push('Component must be Single, T, P or T+P.');
           const rawBatch =
             (batchKey && row[batchKey] ? String(row[batchKey]).trim() : '') ||
             targetBatch ||
@@ -802,6 +809,7 @@ export default function ExamsManagementPage() {
             batch: cleanBatch || '21/22',
             semester: cleanSemester || (matchedCourse ? matchedCourse.semester : '1.1'),
             examName: rawExamName || 'End Semester Examination 2026',
+            component,
             courseCode: rawCode,
             courseName: matchedCourse ? matchedCourse.course_name : 'Unknown Course',
             courseId: matchedCourse ? matchedCourse.course_id : null,
@@ -848,7 +856,8 @@ export default function ExamsManagementPage() {
 
     const sampleData = sampleCourses.map((course: any, idx: number) => ({
       'Course Code': course.course_code,
-      'Date and Time': idx === 0 ? '15-10-2026' : '17-10-2026',
+      Component: 'Single',
+      'Date and Time': idx === 0 ? '15/10/2026' : '17/10/2026',
       'Start Time': idx === 0 ? '09:00 AM' : '01:30 PM',
       'End Time': idx === 0 ? '12:00 PM' : '04:30 PM',
       Venue: idx === 0 ? 'Main Exam Hall A' : 'Auditorium B',
@@ -949,6 +958,7 @@ export default function ExamsManagementPage() {
           batch: wizardBatch || r.batch,
           semester: wizardSemester || r.semester,
           courseId: r.courseId,
+          component: r.component,
           examName: wizardExamName || r.examName,
           examDate: r.examDate,
           startTime: r.startTime,
@@ -1204,21 +1214,6 @@ export default function ExamsManagementPage() {
     setWizardExamName(group.examName);
     setCreationMode('manual');
 
-    const inputs: Record<number, any> = {};
-    const semCourses = availableCourses.filter((c: any) => c.semester === group.semester);
-    semCourses.forEach((c: any) => {
-      const existing = group.items.find((item: any) => item.course_id === c.course_id);
-      inputs[c.course_id] = {
-        courseId: c.course_id,
-        examName: group.examName,
-        examDate: existing?.exam_date ? formatToYYYYMMDD(existing.exam_date) : '',
-        startTime: existing?.start_time || '',
-        endTime: existing?.end_time || '',
-        venue: existing?.venue || '',
-      };
-    });
-
-    setManualInputs(inputs);
     setShowAddModal(true);
   };
 
@@ -1327,23 +1322,28 @@ export default function ExamsManagementPage() {
         (item: any) => item.batch === wizardBatch && item.course?.semester === wizardSemester,
       );
 
-      const initial: Record<number, any> = {};
-      wizardCourses.forEach((c: any) => {
-        const existing = existingItemsForBatchSem.find(
-          (item: any) => item.course_id === c.course_id,
+      const initial: Record<string, any> = {};
+      wizardCourses.forEach((course: any) => {
+        const entries = existingItemsForBatchSem.filter(
+          (item: any) => item.course_id === course.course_id,
         );
-        initial[c.course_id] = {
-          courseId: c.course_id,
-          examName: existing?.exam_name || wizardExamName,
-          examDate: existing?.exam_date ? formatToYYYYMMDD(existing.exam_date) : '',
-          startTime: existing?.start_time || '',
-          endTime: existing?.end_time || '',
-          venue: existing?.venue || '',
-        };
+        const theory = entries.find((item: any) => item.component === 'T');
+        const first = theory || entries[0];
+        const practical = entries.find((item: any) => item.component === 'P');
+        const toInput = (entry: any) => ({
+          courseId: course.course_id,
+          component: entry?.component || 'Single',
+          examDate: entry?.exam_date ? formatToYYYYMMDD(entry.exam_date) : '',
+          startTime: entry?.start_time || '',
+          endTime: entry?.end_time || '',
+          venue: entry?.venue || '',
+        });
+        initial[course.course_id] = toInput(first);
+        if (theory && practical) initial[`${course.course_id}:P`] = toInput(practical);
       });
       setManualInputs(initial);
     }
-  }, [wizardSemester, wizardBatch, showAddModal]);
+  }, [wizardSemester, wizardBatch, showAddModal, wizardCourses.length]);
 
   // Handle Excel file drop
   const handleDropFile = (e: React.DragEvent) => {
@@ -1598,6 +1598,7 @@ export default function ExamsManagementPage() {
                         </div>
                         <div className="text-muted-foreground truncate text-[9px]">
                           {exam.course?.course_name}
+                          {exam.component && exam.component !== 'Single' && ` (${exam.component})`}
                         </div>
                         <div className="text-foreground font-mono text-[9px] flex items-center gap-1">
                           <Clock className="h-2.5 w-2.5 text-primary shrink-0" />
@@ -1731,6 +1732,9 @@ export default function ExamsManagementPage() {
                                     </td>
                                     <td className="py-2.5 px-3 border-r border-border/40 text-foreground font-semibold">
                                       {item.course?.course_name}
+                                      {item.component &&
+                                        item.component !== 'Single' &&
+                                        ` (${item.component})`}
                                     </td>
                                     <td className="py-2.5 px-3 border-r border-border/40 font-mono text-foreground font-bold">
                                       {formatToDDMMYYYY(item.exam_date)}
@@ -2225,6 +2229,9 @@ export default function ExamsManagementPage() {
                                         </div>
                                         <div className="text-muted-foreground text-[11px]">
                                           {item.course?.course_name}
+                                          {item.component &&
+                                            item.component !== 'Single' &&
+                                            ` (${item.component})`}
                                         </div>
                                       </td>
                                       <td className="py-3 px-4 border-r border-border/40 font-mono text-foreground font-semibold">
@@ -3069,7 +3076,7 @@ export default function ExamsManagementPage() {
                       </p>
                       <p className="text-[11px] text-muted-foreground/80 mt-1 font-semibold">
                         Required column headers: Course Code, Date and Time, Start Time, End Time,
-                        Venue
+                        Venue. Optionally add Component (Single, T, P or T+P).
                       </p>
                     </div>
 
@@ -3149,141 +3156,191 @@ export default function ExamsManagementPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60 font-medium">
-                        {visibleWizardCourses.map((c: any, idx: number) => {
-                          const current = manualInputs[c.course_id];
-                          const isIncluded = Boolean(current);
+                        {visibleWizardCourses.flatMap((c: any, idx: number) => {
+                          const practicalKey = `${c.course_id}:P`;
+                          const split = !!manualInputs[practicalKey];
+                          return (
+                            split ? [String(c.course_id), practicalKey] : [String(c.course_id)]
+                          ).map((rowKey) => {
+                            const current = manualInputs[rowKey];
+                            const isIncluded = Boolean(current);
 
-                          if (!isIncluded) {
+                            if (!isIncluded) {
+                              return (
+                                <tr key={rowKey} className="bg-secondary/20 opacity-60">
+                                  <td className="py-2 px-2 border-r border-border/40 text-center font-mono text-muted-foreground font-bold">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="py-2 px-3 border-r border-border/40">
+                                    <div className="font-mono font-bold text-muted-foreground line-through">
+                                      {c.course_code}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground line-through">
+                                      {c.course_name}
+                                    </div>
+                                  </td>
+                                  <td
+                                    colSpan={4}
+                                    className="py-2 px-3 border-r border-border/40 text-xs italic text-muted-foreground"
+                                  >
+                                    Subject excluded from timetable
+                                  </td>
+                                  <td className="py-2 px-3 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setManualInputs((prev) => ({
+                                          ...prev,
+                                          [rowKey]: {
+                                            courseId: c.course_id,
+                                            examName: wizardExamName,
+                                            examDate: '',
+                                            startTime: '',
+                                            endTime: '',
+                                            venue: '',
+                                          },
+                                        }))
+                                      }
+                                      className="px-2.5 py-1 bg-primary/10 text-primary hover:bg-primary/20 text-[11px] font-bold rounded-lg transition cursor-pointer"
+                                    >
+                                      + Include
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            }
+
                             return (
-                              <tr key={c.course_id} className="bg-secondary/20 opacity-60">
+                              <tr key={rowKey} className="hover:bg-secondary/10">
                                 <td className="py-2 px-2 border-r border-border/40 text-center font-mono text-muted-foreground font-bold">
                                   {idx + 1}
                                 </td>
                                 <td className="py-2 px-3 border-r border-border/40">
-                                  <div className="font-mono font-bold text-muted-foreground line-through">
+                                  <div className="font-mono font-bold text-primary">
                                     {c.course_code}
                                   </div>
-                                  <div className="text-[11px] text-muted-foreground line-through">
+                                  <div className="text-[11px] text-muted-foreground">
                                     {c.course_name}
                                   </div>
+                                  {rowKey === practicalKey ? (
+                                    <span>Practical (P)</span>
+                                  ) : (
+                                    <select
+                                      aria-label={`Exam format for ${c.course_code}`}
+                                      className="mt-1 rounded border border-border bg-card p-1 text-xs"
+                                      value={split ? 'split' : current.component || 'Single'}
+                                      onChange={(event) => {
+                                        const mode = event.target.value;
+                                        setManualInputs((previous) => {
+                                          const updated = {
+                                            ...previous,
+                                            [rowKey]: {
+                                              ...previous[rowKey],
+                                              component: mode === 'split' ? 'T' : mode,
+                                            },
+                                          };
+                                          if (mode === 'split') {
+                                            updated[practicalKey] = {
+                                              ...previous[rowKey],
+                                              component: 'P',
+                                              examDate: '',
+                                              startTime: '',
+                                              endTime: '',
+                                              venue: '',
+                                            };
+                                          } else {
+                                            delete updated[practicalKey];
+                                          }
+                                          return updated;
+                                        });
+                                      }}
+                                    >
+                                      <option value="Single">Single exam</option>
+                                      <option value="T">Theory (T)</option>
+                                      <option value="P">Practical (P)</option>
+                                      <option value="T+P">Theory + practical (one sitting)</option>
+                                      <option value="split">
+                                        Theory and practical (separate sittings)
+                                      </option>
+                                    </select>
+                                  )}
+                                  {split && rowKey !== practicalKey && <div>Theory (T)</div>}
                                 </td>
-                                <td
-                                  colSpan={4}
-                                  className="py-2 px-3 border-r border-border/40 text-xs italic text-muted-foreground"
-                                >
-                                  Subject excluded from timetable
+                                <td className="py-2 px-3 border-r border-border/40">
+                                  <input
+                                    type="date"
+                                    value={current.examDate || ''}
+                                    onChange={(e) =>
+                                      setManualInputs((prev) => ({
+                                        ...prev,
+                                        [rowKey]: {
+                                          ...prev[rowKey],
+                                          examDate: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    className="px-2 py-1 bg-card border border-border/80 rounded-lg text-xs font-mono focus:outline-none"
+                                  />
+                                </td>
+                                <td className="py-2 px-3 border-r border-border/40">
+                                  <TimePickerInput
+                                    value={current.startTime || ''}
+                                    onChange={(val) =>
+                                      setManualInputs((prev) => ({
+                                        ...prev,
+                                        [rowKey]: { ...prev[rowKey], startTime: val },
+                                      }))
+                                    }
+                                  />
+                                </td>
+                                <td className="py-2 px-3 border-r border-border/40">
+                                  <TimePickerInput
+                                    value={current.endTime || ''}
+                                    onChange={(val) =>
+                                      setManualInputs((prev) => ({
+                                        ...prev,
+                                        [rowKey]: { ...prev[rowKey], endTime: val },
+                                      }))
+                                    }
+                                  />
+                                </td>
+                                <td className="py-2 px-3 border-r border-border/40">
+                                  <input
+                                    type="text"
+                                    value={current.venue || ''}
+                                    placeholder="Enter venue..."
+                                    onChange={(e) =>
+                                      setManualInputs((prev) => ({
+                                        ...prev,
+                                        [rowKey]: {
+                                          ...prev[rowKey],
+                                          venue: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    className="w-full px-2 py-1 bg-card border border-border/80 rounded-lg text-xs font-semibold focus:outline-none"
+                                  />
                                 </td>
                                 <td className="py-2 px-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      setManualInputs((prev) => ({
-                                        ...prev,
-                                        [c.course_id]: {
-                                          courseId: c.course_id,
-                                          examName: wizardExamName,
-                                          examDate: '',
-                                          startTime: '',
-                                          endTime: '',
-                                          venue: '',
-                                        },
-                                      }))
+                                      setManualInputs((prev) => {
+                                        const copy = { ...prev };
+                                        delete copy[rowKey];
+                                        if (rowKey !== practicalKey) delete copy[practicalKey];
+                                        return copy;
+                                      })
                                     }
-                                    className="px-2.5 py-1 bg-primary/10 text-primary hover:bg-primary/20 text-[11px] font-bold rounded-lg transition cursor-pointer"
+                                    className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition cursor-pointer"
+                                    title="Remove Subject"
                                   >
-                                    + Include
+                                    <Trash2 className="h-4 w-4" />
                                   </button>
                                 </td>
                               </tr>
                             );
-                          }
-
-                          return (
-                            <tr key={c.course_id} className="hover:bg-secondary/10">
-                              <td className="py-2 px-2 border-r border-border/40 text-center font-mono text-muted-foreground font-bold">
-                                {idx + 1}
-                              </td>
-                              <td className="py-2 px-3 border-r border-border/40">
-                                <div className="font-mono font-bold text-primary">
-                                  {c.course_code}
-                                </div>
-                                <div className="text-[11px] text-muted-foreground">
-                                  {c.course_name}
-                                </div>
-                              </td>
-                              <td className="py-2 px-3 border-r border-border/40">
-                                <input
-                                  type="date"
-                                  value={current.examDate || ''}
-                                  onChange={(e) =>
-                                    setManualInputs((prev) => ({
-                                      ...prev,
-                                      [c.course_id]: {
-                                        ...prev[c.course_id],
-                                        examDate: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="px-2 py-1 bg-card border border-border/80 rounded-lg text-xs font-mono focus:outline-none"
-                                />
-                              </td>
-                              <td className="py-2 px-3 border-r border-border/40">
-                                <TimePickerInput
-                                  value={current.startTime || ''}
-                                  onChange={(val) =>
-                                    setManualInputs((prev) => ({
-                                      ...prev,
-                                      [c.course_id]: { ...prev[c.course_id], startTime: val },
-                                    }))
-                                  }
-                                />
-                              </td>
-                              <td className="py-2 px-3 border-r border-border/40">
-                                <TimePickerInput
-                                  value={current.endTime || ''}
-                                  onChange={(val) =>
-                                    setManualInputs((prev) => ({
-                                      ...prev,
-                                      [c.course_id]: { ...prev[c.course_id], endTime: val },
-                                    }))
-                                  }
-                                />
-                              </td>
-                              <td className="py-2 px-3 border-r border-border/40">
-                                <input
-                                  type="text"
-                                  value={current.venue || ''}
-                                  placeholder="Enter venue..."
-                                  onChange={(e) =>
-                                    setManualInputs((prev) => ({
-                                      ...prev,
-                                      [c.course_id]: {
-                                        ...prev[c.course_id],
-                                        venue: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  className="w-full px-2 py-1 bg-card border border-border/80 rounded-lg text-xs font-semibold focus:outline-none"
-                                />
-                              </td>
-                              <td className="py-2 px-3 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setManualInputs((prev) => {
-                                      const copy = { ...prev };
-                                      delete copy[c.course_id];
-                                      return copy;
-                                    })
-                                  }
-                                  className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition cursor-pointer"
-                                  title="Remove Subject"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </td>
-                            </tr>
-                          );
+                          });
                         })}
                       </tbody>
                     </table>
@@ -3316,7 +3373,7 @@ export default function ExamsManagementPage() {
                     <button
                       type="button"
                       disabled={saveBatchMutation.isPending || isBatchSemDuplicate}
-                      onClick={() => {
+                      onClick={async () => {
                         if (isBatchSemDuplicate) {
                           toast.error(
                             `A timetable for Batch ${wizardBatch} (Semester ${wizardSemester}) already exists. Please edit the existing timetable.`,
@@ -3324,6 +3381,16 @@ export default function ExamsManagementPage() {
                           return;
                         }
 
+                        const incompleteSplit = Object.keys(manualInputs).some(
+                          (key) =>
+                            key.endsWith(':P') &&
+                            (!manualInputs[key].examDate ||
+                              !manualInputs[manualInputs[key].courseId]?.examDate),
+                        );
+                        if (incompleteSplit) {
+                          toast.error('Enter an exam date for both theory and practical sittings.');
+                          return;
+                        }
                         const items = Object.values(manualInputs)
                           .filter(
                             (item: any) => item.examDate && String(item.examDate).trim() !== '',
@@ -3353,14 +3420,29 @@ export default function ExamsManagementPage() {
                           );
                           return;
                         }
-                        saveBatchMutation.mutate({
-                          batch: wizardBatch,
-                          examName: wizardExamName,
-                          items,
-                        });
-                        if (publishImmediately) {
-                          publishBatchMutation.mutate(wizardBatch);
-                        }
+                        if (
+                          (isEditMode || publishImmediately) &&
+                          !(await confirm({
+                            title: publishImmediately
+                              ? 'Save and publish timetable?'
+                              : 'Update timetable?',
+                            message: `Save ${items.length} scheduled sitting(s) for batch ${wizardBatch}?`,
+                            confirmText: publishImmediately ? 'Save and publish' : 'Save changes',
+                          }))
+                        )
+                          return;
+                        saveBatchMutation.mutate(
+                          {
+                            batch: wizardBatch,
+                            examName: wizardExamName,
+                            items,
+                          },
+                          {
+                            onSuccess: () => {
+                              if (publishImmediately) publishBatchMutation.mutate(wizardBatch);
+                            },
+                          },
+                        );
                       }}
                       className="px-6 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/90 transition text-xs disabled:opacity-40 flex items-center gap-2 shadow-md cursor-pointer"
                     >
@@ -3442,7 +3524,7 @@ export default function ExamsManagementPage() {
                       </p>
                       <p className="font-semibold">
                         Required column headers: Course Code, Date and Time, Start Time, End Time,
-                        Venue
+                        Venue. Optionally add Component (Single, T, P or T+P).
                       </p>
                     </div>
                   )}
@@ -3524,6 +3606,7 @@ export default function ExamsManagementPage() {
                             </td>
                             <td className="py-2.5 px-3 border-r border-border/40 font-semibold text-muted-foreground">
                               {row.courseName}
+                              {row.component !== 'Single' && ` (${row.component})`}
                             </td>
                             <td className="py-2.5 px-3 border-r border-border/40 font-mono">
                               {formatToDDMMYYYY(row.examDate)}

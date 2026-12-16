@@ -24,3 +24,5 @@ export const USER_ROLES = [
   UserRole.LECTURER,
   UserRole.STUDENT,
 ];
+export const TIMETABLE_COMPONENTS = ['Single', 'T', 'P', 'T+P'] as const;
+export type TimetableComponent = (typeof TIMETABLE_COMPONENTS)[number];

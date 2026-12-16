@@ -142,6 +142,12 @@ export class CoursesController {
   // COURSES SPECIFIC CRUD
   // ==========================================
 
+  @Get('hod/assignments')
+  @Roles(UserRole.LECTURER)
+  async hodAssignmentOptions(@GetUser('id') userId: number) {
+    return { success: true, data: await this.coursesService.hodAssignmentOptions(userId) };
+  }
+
   @Get(':id')
   async getOne(@Param('id', ParseIntPipe) id: number) {
     const course = await this.coursesService.findOne(id);
@@ -193,12 +199,16 @@ export class CoursesController {
   // ==========================================
 
   @Post(':id/lecturers')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF, UserRole.LECTURER)
   async assignLecturer(
     @Param('id', ParseIntPipe) courseId: number,
     @Body() dto: AssignLecturerDto,
     @GetUser('id') executorId: number,
+    @GetUser('role') role: UserRole,
   ) {
+    if (role === UserRole.LECTURER) {
+      await this.coursesService.checkAssignmentDepartment(executorId, courseId);
+    }
     const assignment = await this.coursesService.assignLecturer(
       courseId,
       dto.lecturerId,
@@ -226,12 +236,16 @@ export class CoursesController {
   }
 
   @Post(':id/lecturers/external')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF, UserRole.LECTURER)
   async assignExternalLecturer(
     @Param('id', ParseIntPipe) courseId: number,
     @Body() dto: { name: string; email?: string },
     @GetUser('id') executorId: number,
+    @GetUser('role') role: UserRole,
   ) {
+    if (role === UserRole.LECTURER) {
+      await this.coursesService.checkAssignmentDepartment(executorId, courseId);
+    }
     const assignment = await this.coursesService.assignExternalLecturer(courseId, dto, executorId);
     return {
       success: true,

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { LECTURER_DESIGNATIONS } from '@ems/shared';
+import { formatEnrollmentDate, LECTURER_DESIGNATIONS, parseEnrollmentDate } from '@ems/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../lib/api-client';
 import { useToast } from '../../hooks/use-toast';
@@ -13,7 +13,7 @@ import { ACADEMIC_BATCH_OPTIONS } from '../../lib/academic-batches';
 import { AxiosError } from 'axios';
 import { ApiResponse, UserRole } from '@ems/shared';
 import { useAuthStore } from '../../store/authStore';
-import { GraduationCap, Shield, Users, BookOpen } from 'lucide-react';
+import { CalendarDays, GraduationCap, Shield, Users, BookOpen } from 'lucide-react';
 
 const BaseUserFormSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -69,6 +69,22 @@ const UserFormSchema = BaseUserFormSchema.extend({
   if (data.roleId === 4) {
     // Student
     const student = data.studentProfile;
+    if (!student?.enrollmentDate || !parseEnrollmentDate(student.enrollmentDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['studentProfile', 'enrollmentDate'],
+        message: student?.enrollmentDate
+          ? 'Enter a valid enrollment date'
+          : 'Enrollment date is required',
+      });
+    }
+    if (!student?.universityEmail) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['studentProfile', 'universityEmail'],
+        message: 'University email is required',
+      });
+    }
     if (!student?.registrationNumber) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -205,7 +221,7 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
         studentProfile: user.student
           ? {
               registrationNumber: user.student.registration_number,
-              enrollmentDate: user.student.enrollment_date?.slice(0, 10) || '',
+              enrollmentDate: formatEnrollmentDate(user.student.enrollment_date || ''),
               universityEmail: user.student.university_email || '',
               indexNumber: user.student.index_number || '',
               degreeId: user.student.degree_id,
@@ -238,6 +254,8 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
         isActive: true,
         password: '',
         studentProfile: {
+          enrollmentDate: '',
+          universityEmail: '',
           registrationNumber: '',
           indexNumber: '',
           degreeId: 0,
@@ -274,8 +292,9 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
     if (Number(data.roleId) !== 3) delete payload.lecturerProfile;
 
     if (payload.studentProfile) {
-      payload.studentProfile.enrollmentDate ||= null;
-      payload.studentProfile.universityEmail ||= null;
+      payload.studentProfile.enrollmentDate = parseEnrollmentDate(
+        payload.studentProfile.enrollmentDate,
+      );
     }
 
     if (payload.lecturerProfile) {
@@ -511,7 +530,7 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
                   </label>
                   <input
                     type="email"
-                    placeholder="e.g. itt2022080@tec.rjt.ac.lk"
+                    placeholder="amalperera@gmail.com"
                     {...register('email')}
                     className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
                   />
@@ -626,14 +645,43 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
                       htmlFor="enrollmentDate"
                       className="block text-xs font-semibold text-muted-foreground mb-1.5"
                     >
-                      Enrollment Date
+                      Enrollment Date *
                     </label>
-                    <input
-                      id="enrollmentDate"
-                      type="date"
-                      {...register('studentProfile.enrollmentDate')}
-                      className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
-                    />
+                    <div className="relative">
+                      <input
+                        id="enrollmentDate"
+                        type="text"
+                        required
+                        placeholder="DD/MM/YYYY"
+                        pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                        {...register('studentProfile.enrollmentDate')}
+                        className="w-full pl-4 pr-11 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
+                      />
+                      <div className="absolute inset-y-0 right-2 flex items-center">
+                        <CalendarDays className="pointer-events-none h-4 w-4" aria-hidden="true" />
+                        <input
+                          type="date"
+                          aria-label="Pick enrollment date"
+                          className="absolute inset-0 w-full opacity-0 cursor-pointer"
+                          value={
+                            parseEnrollmentDate(watch('studentProfile.enrollmentDate') || '') || ''
+                          }
+                          onClick={(event) => event.currentTarget.showPicker?.()}
+                          onChange={(event) =>
+                            setValue(
+                              'studentProfile.enrollmentDate',
+                              formatEnrollmentDate(event.target.value),
+                              { shouldValidate: true },
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                    {errors.studentProfile?.enrollmentDate && (
+                      <p className="mt-1 text-xs text-destructive">
+                        {errors.studentProfile.enrollmentDate.message}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -641,11 +689,13 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
                       htmlFor="universityEmail"
                       className="block text-xs font-semibold text-muted-foreground mb-1.5"
                     >
-                      University Email
+                      University Email *
                     </label>
                     <input
                       id="universityEmail"
                       type="email"
+                      required
+                      placeholder="itt2022080@tec.rjt.ac.lk"
                       {...register('studentProfile.universityEmail')}
                       className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
                     />

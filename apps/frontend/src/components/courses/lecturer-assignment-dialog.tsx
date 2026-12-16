@@ -17,6 +17,7 @@ interface LecturerAssignmentDialogProps {
   courseId: number;
   courseCode: string;
   courseName: string;
+  departmentHeadLecturers?: any[];
 }
 
 export default function LecturerAssignmentDialog({
@@ -25,6 +26,7 @@ export default function LecturerAssignmentDialog({
   courseId,
   courseCode,
   courseName,
+  departmentHeadLecturers,
 }: LecturerAssignmentDialogProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -51,13 +53,13 @@ export default function LecturerAssignmentDialog({
   });
 
   // Fetch all lecturers for dropdown
-  const { data: allLecturers = [], isLoading: isLecturersLoading } = useQuery({
+  const { data: staffLecturers = [], isLoading: isLecturersLoading } = useQuery({
     queryKey: ['lecturers'],
     queryFn: async () => {
       const response = await apiClient.get('/lecturers');
       return response.data?.data || [];
     },
-    enabled: open,
+    enabled: open && !departmentHeadLecturers,
   });
 
   // Assign internal lecturer mutation
@@ -147,7 +149,9 @@ export default function LecturerAssignmentDialog({
     courseDetails?.external_lecturers || courseDetails?.marks_config?.externalLecturers || [];
 
   // Filter out lecturers that are already assigned
-  const assignableLecturers = allLecturers.filter((l: any) => !assignedIds.has(l.lecturer_id));
+  const assignableLecturers = (departmentHeadLecturers ?? staffLecturers).filter(
+    (l: any) => !assignedIds.has(l.lecturer_id),
+  );
 
   // Group assignable lecturers by department
   const lecturersByDepartment: [string, any[]][] = (() => {
@@ -160,16 +164,30 @@ export default function LecturerAssignmentDialog({
     return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
   })();
 
-  const handleAssign = (e: React.FormEvent) => {
+  const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lecturerType === 'INTERNAL' && !selectedLecturerId) return;
+    if (lecturerType === 'EXTERNAL' && !externalName.trim()) {
+      toast.error('Please enter the outside lecturer name.');
+      return;
+    }
+    const name =
+      lecturerType === 'INTERNAL'
+        ? assignableLecturers.find(
+            (lecturer: any) => lecturer.lecturer_id === Number(selectedLecturerId),
+          )?.user?.full_name
+        : externalName.trim();
+    if (
+      !(await confirm({
+        title: 'Assign lecturer?',
+        message: `Assign ${name || 'this lecturer'} to ${courseCode}?`,
+        confirmText: 'Assign lecturer',
+      }))
+    )
+      return;
     if (lecturerType === 'INTERNAL') {
-      if (!selectedLecturerId) return;
       assignMutation.mutate(parseInt(selectedLecturerId, 10));
     } else {
-      if (!externalName.trim()) {
-        toast.error('Please enter the outside lecturer name.');
-        return;
-      }
       assignExternalMutation.mutate({
         name: externalName.trim(),
         email: externalEmail.trim() || undefined,
@@ -372,6 +390,7 @@ export default function LecturerAssignmentDialog({
                             removeMutation.mutate(cl.lecturer_id);
                           }
                         }}
+                        hidden={!!departmentHeadLecturers}
                         disabled={removeMutation.isPending}
                         className="p-2 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 shrink-0 cursor-pointer"
                         title="Remove assignment"
@@ -423,6 +442,7 @@ export default function LecturerAssignmentDialog({
                           removeExternalMutation.mutate(el.id);
                         }
                       }}
+                      hidden={!!departmentHeadLecturers}
                       disabled={removeExternalMutation.isPending}
                       className="p-2 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 shrink-0 cursor-pointer"
                       title="Remove outside lecturer"

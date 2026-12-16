@@ -11,6 +11,12 @@ describe('ExamsService', () => {
   let audit: AuditService;
 
   const mockPrismaService = {
+    $transaction: jest.fn((callback) => callback(mockPrismaService)),
+    examTimetable: {
+      deleteMany: jest.fn(),
+      upsert: jest.fn(({ create }) => Promise.resolve(create)),
+    },
+    coursePublishingProgress: { upsert: jest.fn() },
     exam: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -61,6 +67,48 @@ describe('ExamsService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('theory and practical timetable entries', () => {
+    const row = {
+      batch: '21/22',
+      courseId: 1,
+      examDate: '2026-12-16',
+      startTime: '09:00',
+      endTime: '11:00',
+    };
+
+    it('saves separate theory and practical sittings for the same course', async () => {
+      const saved = await service.saveBulkTimetable(
+        [
+          { ...row, component: 'T' },
+          { ...row, component: 'P', examDate: '2026-12-17' },
+        ],
+        1,
+      );
+      expect(saved.map((entry) => entry.component)).toEqual(['T', 'P']);
+      expect(saved[0].exam_date).not.toEqual(saved[1].exam_date);
+    });
+
+    it('replaces separate sittings with one combined sitting', async () => {
+      await service.saveBulkTimetable([{ ...row, component: 'T+P' }], 1);
+      expect(mockPrismaService.examTimetable.deleteMany).toHaveBeenCalledWith({
+        where: { batch: row.batch, course_id: 1, component: { in: ['Single', 'T', 'P'] } },
+      });
+    });
+
+    it('rejects overlapping formats before writing any entries', async () => {
+      await expect(
+        service.saveBulkTimetable(
+          [
+            { ...row, component: 'T+P' },
+            { ...row, component: 'P' },
+          ],
+          1,
+        ),
+      ).rejects.toThrow('combined sitting');
+      expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('findAllExams', () => {

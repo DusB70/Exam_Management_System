@@ -644,10 +644,11 @@ export default function CoursesManagementPage() {
                       <th className="px-4 py-3 whitespace-nowrap">Semester</th>
                       <th className="px-4 py-3 whitespace-nowrap">Course Code</th>
                       <th className="px-4 py-3 whitespace-nowrap">Course Name</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-center">Credits</th>
                       <th className="px-4 py-3 whitespace-nowrap">Department</th>
                       <th className="px-4 py-3 whitespace-nowrap">Degrees</th>
                       <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                      <th className="px-4 py-3 whitespace-nowrap text-center">Credits</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-center">GPA Status</th>
                       {isAdminOrStaff && (
                         <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                       )}
@@ -657,7 +658,7 @@ export default function CoursesManagementPage() {
                     {isCoursesLoading ? (
                       <tr>
                         <td
-                          colSpan={isAdminOrStaff ? 10 : 8}
+                          colSpan={isAdminOrStaff ? 11 : 9}
                           className="text-center py-20 text-muted-foreground"
                         >
                           <span className="inline-flex items-center gap-2">
@@ -668,7 +669,7 @@ export default function CoursesManagementPage() {
                     ) : courses.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={isAdminOrStaff ? 10 : 8}
+                          colSpan={isAdminOrStaff ? 11 : 9}
                           className="text-center py-20 text-muted-foreground"
                         >
                           No courses found matching your criteria.
@@ -709,6 +710,9 @@ export default function CoursesManagementPage() {
                             title={course.course_name}
                           >
                             {course.course_name}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-center whitespace-nowrap">
+                            {course.credit_value}
                           </td>
                           <td className="px-4 py-2.5 text-xs text-muted-foreground uppercase font-semibold whitespace-nowrap">
                             {course.department?.department_code}
@@ -774,8 +778,8 @@ export default function CoursesManagementPage() {
                           <td className="px-4 py-2.5 whitespace-nowrap">
                             {renderCourseStatus(course, degreeFilter)}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-center whitespace-nowrap">
-                            {course.credit_value}
+                          <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                            {course.is_gpa ? 'GPA' : 'Non-GPA'}
                           </td>
                           {isAdminOrStaff && (
                             <td className="px-4 py-2.5 text-right whitespace-nowrap">

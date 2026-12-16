@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { apiClient } from '../../lib/api-client';
 import { useToast } from '../../hooks/use-toast';
 import { AxiosError } from 'axios';
-import { ApiResponse } from '@ems/shared';
+import { ApiResponse, formatEnrollmentDate } from '@ems/shared';
 import {
   Upload,
   X,
@@ -30,7 +30,11 @@ const STUDENT_INSPECTOR_COLUMNS: InspectorColumn[] = [
   { key: 'indexNumber', label: 'Index No', cellClassName: 'font-mono font-bold' },
   { key: 'registrationNumber', label: 'Registration No', cellClassName: 'font-mono font-bold' },
   { key: 'enrolledDegree', label: 'Degree', cellClassName: 'font-mono font-bold text-primary' },
-  { key: 'enrollmentDate', label: 'Enrollment Date' },
+  {
+    key: 'enrollmentDate',
+    label: 'Enrollment Date',
+    render: (row) => formatEnrollmentDate(row.enrollmentDate || ''),
+  },
   { key: 'universityEmail', label: 'University Email' },
   { key: 'enrollmentYear', label: 'Batch', cellClassName: 'font-mono' },
 ];
@@ -157,7 +161,7 @@ export default function StudentImportDialog({
         email: 'kavindu.perera@std.ems.edu',
         nicNo: '200115603421',
         dateOfBirth: '2001-05-18',
-        enrollmentDate: '2022-09-01',
+        enrollmentDate: '01/09/2022',
         universityEmail: 'student1@university.example',
         phoneNumber: '+94712345678',
         address: 'No 45, Temple Road, Kandy',
@@ -172,7 +176,7 @@ export default function StudentImportDialog({
         email: 'dinithi.silva@std.ems.edu',
         nicNo: '200078901234',
         dateOfBirth: '2000-11-24',
-        enrollmentDate: '2022-09-01',
+        enrollmentDate: '01/09/2022',
         universityEmail: 'student2@university.example',
         phoneNumber: '+94779876543',
         address: 'No 12, Galle Road, Colombo 03',
@@ -319,8 +323,8 @@ export default function StudentImportDialog({
               <span>• registrationNumber</span>
               <span>• enrollment year</span>
               <span>• enrolled degree</span>
-              <span>• enrollmentDate (optional, YYYY-MM-DD)</span>
-              <span>• universityEmail (optional)</span>
+              <span>• enrollmentDate (required, DD/MM/YYYY)</span>
+              <span>• universityEmail (required)</span>
             </div>
             <p className="text-[10px] italic pt-1">
               Note: Default account password will be set to student's NIC number. Column headers are

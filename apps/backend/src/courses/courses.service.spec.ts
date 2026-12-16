@@ -19,6 +19,7 @@ describe('CoursesService', () => {
 
   const mockPrismaService = {
     course: {
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -71,6 +72,27 @@ describe('CoursesService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('department head lecturer assignments', () => {
+    it('rejects a lecturer who is not a head', async () => {
+      mockPrismaService.lecturer.findUnique.mockResolvedValue({ is_head: false, department_id: 7 });
+      await expect(service.checkAssignmentDepartment(10, 4)).rejects.toThrow('Department head');
+      expect(mockPrismaService.course.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('restricts a head to courses owned by their department', async () => {
+      mockPrismaService.lecturer.findUnique.mockResolvedValue({ is_head: true, department_id: 7 });
+      mockPrismaService.course.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ course_id: 4 });
+      await expect(service.checkAssignmentDepartment(10, 3)).rejects.toThrow('in your department');
+      await expect(service.checkAssignmentDepartment(10, 4)).resolves.toBeUndefined();
+      expect(mockPrismaService.course.findFirst).toHaveBeenLastCalledWith({
+        where: { course_id: 4, department_id: 7 },
+        select: { course_id: true },
+      });
+    });
   });
 
   describe('createCourse', () => {

@@ -438,6 +438,7 @@ model DegreeSemesterLimit {
 
 model ExamTimetable {
   timetable_id Int       @id @default(autoincrement())
+  component    String    @default("Single") @db.VarChar(6)
   batch        String    @db.VarChar(50)
   course_id    Int
   exam_name    String?   @db.VarChar(150)
@@ -452,6 +453,7 @@ model ExamTimetable {
   updated_at   DateTime? @updatedAt @db.Timestamp(6)
   course       Course    @relation(fields: [course_id], references: [course_id], onDelete: Cascade)
 
+  @@unique([batch, course_id, component])
   @@map("exam_timetables")
 }
 

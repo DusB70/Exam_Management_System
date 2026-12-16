@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateCourseDto, UpdateCourseDto, AssignMarkersDto } from './dtos/courses.dto';
@@ -13,6 +18,45 @@ export class CoursesService {
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  async hodDepartment(userId: number) {
+    const head = await this.prisma.lecturer.findUnique({
+      where: { user_id: userId },
+      select: { is_head: true, department_id: true },
+    });
+    if (!head?.is_head) throw new ForbiddenException('Department head access is required.');
+    return head.department_id;
+  }
+
+  async checkAssignmentDepartment(userId: number, courseId: number) {
+    const departmentId = await this.hodDepartment(userId);
+    const course = await this.prisma.course.findFirst({
+      where: { course_id: courseId, department_id: departmentId },
+      select: { course_id: true },
+    });
+    if (!course) throw new ForbiddenException('Choose a course in your department.');
+  }
+
+  async hodAssignmentOptions(userId: number) {
+    const departmentId = await this.hodDepartment(userId);
+    const [courses, lecturers] = await Promise.all([
+      this.prisma.course.findMany({
+        where: { department_id: departmentId },
+        select: { course_id: true, course_code: true, course_name: true },
+        orderBy: { course_code: 'asc' },
+      }),
+      this.prisma.lecturer.findMany({
+        select: {
+          lecturer_id: true,
+          employee_number: true,
+          user: { select: { full_name: true } },
+          department: { select: { department_name: true, department_code: true } },
+        },
+        orderBy: { user: { full_name: 'asc' } },
+      }),
+    ]);
+    return { courses, lecturers };
+  }
 
   private isEligibleForSpecialization(sem?: string): boolean {
     return Boolean(sem && sem !== '1.1' && sem !== '1.2');

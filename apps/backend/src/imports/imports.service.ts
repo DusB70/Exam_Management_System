@@ -402,8 +402,8 @@ export class ImportsService {
               degree_id: degree.degree_id,
               specialization_id: specializationId,
               batch: (academicYear || batchVal || '21/22').trim(),
-              university_email: universityEmail || null,
-              enrollment_date: enrollmentDate ? new Date(enrollmentDate) : null,
+              university_email: universityEmail,
+              enrollment_date: new Date(enrollmentDate),
             },
           });
 
@@ -1360,6 +1360,11 @@ export class ImportsService {
     }
     if (!this.hasMatchingHeader(headerRow, ['nicno', 'nic_no', 'nic no', 'nic', 'nicnumber'])) {
       headerErrors.push("Missing required column header 'nicNo'");
+    }
+    for (const key of ['enrollmentDate', 'universityEmail']) {
+      if (!this.hasMatchingHeader(headerRow, [key])) {
+        headerErrors.push(`Missing required column header '${key}'`);
+      }
     }
     if (
       !this.hasMatchingHeader(headerRow, ['dateofbirth', 'date_of_birth', 'date of birth', 'dob'])
