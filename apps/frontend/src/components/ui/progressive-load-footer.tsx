@@ -1,7 +1,8 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { LAZY_LOAD_INITIAL_LIMIT, useProgressiveList } from '../../hooks/use-progressive-load';
 
 export interface ProgressiveLoadFooterProps {
@@ -48,8 +49,6 @@ export function ProgressiveLoadFooter({
       ? 'bg-slate-900/60 border-t border-slate-800 text-slate-400'
       : 'bg-secondary/15 border-t border-border/60 text-muted-foreground';
 
-  const strongStyle = variant === 'dark' ? 'text-slate-100' : 'text-foreground';
-
   return (
     <div
       className={`px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold ${containerStyle} ${className}`}
@@ -73,14 +72,7 @@ export function ProgressiveLoadFooter({
             )}
           </>
         ) : stillLoading ? (
-          <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
-            <span>
-              Loaded <strong className={strongStyle}>{loadedCount}</strong> of{' '}
-              <strong className={strongStyle}>{totalCount}</strong> {entityLabel} (Auto-loading
-              remaining...)
-            </span>
-          </>
+          <LatticeLoader />
         ) : (
           <span
             className={`${

@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -431,6 +432,7 @@ function TimePickerInput({
                 const isSel = parsed.hours === hStr;
                 return (
                   <button
+                    data-list-item
                     key={h}
                     type="button"
                     onClick={() => updateSegment(hStr, parsed.minutes, parsed.period)}
@@ -460,6 +462,7 @@ function TimePickerInput({
                 const isSel = parsed.minutes === mStr;
                 return (
                   <button
+                    data-list-item
                     key={m}
                     type="button"
                     onClick={() => updateSegment(parsed.hours, mStr, parsed.period)}
@@ -483,6 +486,7 @@ function TimePickerInput({
             <div className="grid grid-cols-2 gap-1.5">
               {['AM', 'PM'].map((p) => (
                 <button
+                  data-list-item
                   key={p}
                   type="button"
                   onClick={() => updateSegment(parsed.hours, parsed.minutes, p)}
@@ -1545,6 +1549,7 @@ export default function ExamsManagementPage() {
           <div className="grid grid-cols-7 gap-2">
             {Array.from({ length: firstDayOfWeek }).map((_, i) => (
               <div
+                data-list-item
                 key={`empty-${i}`}
                 className="min-h-[100px] bg-secondary/10 rounded-2xl p-2 opacity-30"
               />
@@ -1561,6 +1566,7 @@ export default function ExamsManagementPage() {
 
               return (
                 <div
+                  data-list-item
                   key={`day-${dayNum}`}
                   className={`min-h-[100px] border rounded-2xl p-2 transition flex flex-col justify-between ${
                     dayExams.length > 0
@@ -1578,6 +1584,7 @@ export default function ExamsManagementPage() {
                   <div className="space-y-1 mt-1">
                     {dayExams.map((exam: any) => (
                       <div
+                        data-list-item
                         key={exam.timetable_id}
                         className="p-1.5 bg-background/90 border border-primary/20 rounded-xl text-[10px] space-y-0.5 shadow-sm"
                       >
@@ -1645,6 +1652,7 @@ export default function ExamsManagementPage() {
 
                   return (
                     <div
+                      data-list-item
                       key={group.groupKey}
                       className="bg-card border border-border/80 rounded-3xl overflow-hidden shadow-sm p-5 space-y-3"
                     >
@@ -2009,8 +2017,7 @@ export default function ExamsManagementPage() {
 
             {isTimetablesLoading ? (
               <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-2 bg-card border border-border/80 rounded-3xl">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm font-medium">Loading active timetables...</p>
+                <LatticeLoader />
               </div>
             ) : groupedTimetables.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground bg-card border border-border/80 rounded-3xl">
@@ -2024,6 +2031,7 @@ export default function ExamsManagementPage() {
 
                   return (
                     <div
+                      data-list-item
                       key={group.groupKey}
                       className="bg-card border border-border/80 rounded-3xl shadow-sm overflow-hidden transition"
                     >
@@ -2395,8 +2403,7 @@ export default function ExamsManagementPage() {
 
             {isTrackerLoading ? (
               <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-2 bg-card border border-border/80 rounded-3xl">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm font-medium">Loading publishing progress matrix...</p>
+                <LatticeLoader />
               </div>
             ) : groupedProgressMatrix.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground bg-card border border-border/80 rounded-3xl">
@@ -2409,6 +2416,7 @@ export default function ExamsManagementPage() {
 
                   return (
                     <div
+                      data-list-item
                       key={group.groupKey}
                       className="bg-card border border-border/80 rounded-3xl shadow-sm overflow-hidden transition"
                     >
@@ -3409,7 +3417,7 @@ export default function ExamsManagementPage() {
               {/* Validation Loading State */}
               {isValidatingExcel && (
                 <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-3">
-                  <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                  <LatticeLoader />
                   <p className="text-sm font-semibold text-foreground">
                     Validating column headers & checking course codes in database...
                   </p>
@@ -3536,6 +3544,7 @@ export default function ExamsManagementPage() {
                                 <div className="space-y-1">
                                   {row.errors.map((errStr: string, idx: number) => (
                                     <div
+                                      data-list-item
                                       key={idx}
                                       className="text-destructive font-bold text-[11px] flex items-start gap-1.5"
                                     >

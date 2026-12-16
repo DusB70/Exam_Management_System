@@ -208,7 +208,11 @@ export default function ExcelUploadDialog({
             <p>{instructions}</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px] bg-secondary/35 p-3 rounded-xl border border-border/50 max-h-[140px] overflow-y-auto">
               {expectedHeaders.map((header, idx) => (
-                <div key={idx} className="flex items-center gap-1.5 text-foreground truncate">
+                <div
+                  data-list-item
+                  key={idx}
+                  className="flex items-center gap-1.5 text-foreground truncate"
+                >
                   <span className="text-primary font-bold">•</span>
                   <span className="truncate">{header}</span>
                 </div>

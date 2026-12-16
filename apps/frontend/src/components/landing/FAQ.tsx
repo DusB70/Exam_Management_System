@@ -60,6 +60,7 @@ export default function FAQ() {
         <div className="mt-16 space-y-5">
           {faqs.map((faq, index) => (
             <div
+              data-list-item
               key={index}
               className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-white/5 dark:shadow-none"
             >

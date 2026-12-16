@@ -340,6 +340,7 @@ export default function LecturerAssignmentDialog({
                   );
                   return (
                     <div
+                      data-list-item
                       key={cl.lecturer_id}
                       className="flex items-center justify-between p-3.5 bg-card/60 border border-border/60 hover:border-border hover:bg-secondary/15 rounded-xl transition"
                     >
@@ -384,6 +385,7 @@ export default function LecturerAssignmentDialog({
                 {/* External Lecturers */}
                 {externalLecturers.map((el: any) => (
                   <div
+                    data-list-item
                     key={el.id}
                     className="flex items-center justify-between p-3.5 bg-card/60 border border-border/60 hover:border-border hover:bg-secondary/15 rounded-xl transition"
                   >

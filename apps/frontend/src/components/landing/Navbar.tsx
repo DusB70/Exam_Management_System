@@ -58,6 +58,7 @@ export default function Navbar() {
         <nav className="hidden items-center gap-8 md:flex">
           {menuItems.map((item) => (
             <Link
+              data-list-item
               key={item.label}
               href={item.href}
               className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -95,6 +96,7 @@ export default function Navbar() {
           <nav className="flex flex-col space-y-2">
             {menuItems.map((item) => (
               <Link
+                data-list-item
                 key={item.label}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}

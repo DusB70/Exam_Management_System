@@ -26,6 +26,7 @@ import { validateCoursesSpreadsheetLocally } from '../../lib/spreadsheet-validat
 const COURSE_INSPECTOR_COLUMNS: InspectorColumn[] = [
   { key: 'courseCode', label: 'Course Code', cellClassName: 'font-mono font-bold text-foreground' },
   { key: 'courseName', label: 'Course Name', cellClassName: 'font-semibold text-foreground' },
+  { key: 'gpaStatus', label: 'GPA Status' },
   { key: 'creditValue', label: 'Credits', cellClassName: 'font-mono' },
   { key: 'semester', label: 'Semester', cellClassName: 'font-mono font-bold' },
   { key: 'department', label: 'Department' },
@@ -149,6 +150,7 @@ export default function CourseImportDialog({ open, onClose, onSuccess }: CourseI
         courseCode: 'ITT1101',
         courseName: 'Introduction to Programming',
         creditValue: 3.0,
+        gpaStatus: 'GPA',
         semester: '1.1',
         department: 'ITT',
         degree: 'BICT',
@@ -160,6 +162,7 @@ export default function CourseImportDialog({ open, onClose, onSuccess }: CourseI
         courseCode: 'ITT2101',
         courseName: 'Cloud Computing Electives',
         creditValue: 3.0,
+        gpaStatus: 'GPA',
         semester: '2.1',
         department: 'ITT',
         degree: 'BICT',
@@ -171,6 +174,7 @@ export default function CourseImportDialog({ open, onClose, onSuccess }: CourseI
         courseCode: 'EET2101',
         courseName: 'Power Electronics',
         creditValue: 3.0,
+        gpaStatus: 'GPA',
         semester: '2.1',
         department: 'EET',
         degree: 'BET',
@@ -308,6 +312,7 @@ export default function CourseImportDialog({ open, onClose, onSuccess }: CourseI
               <span>• courseCode</span>
               <span>• courseName</span>
               <span>• creditValue</span>
+              <span>• gpaStatus (GPA / Non-GPA, defaults to GPA)</span>
               <span>• semester (e.g. 1.1, 2.1)</span>
               <span>• department (e.g. ICT, EET)</span>
               <span>• degree (e.g. BICT, BET)</span>

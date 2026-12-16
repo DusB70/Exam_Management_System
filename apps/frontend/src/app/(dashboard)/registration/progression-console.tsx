@@ -364,6 +364,7 @@ export function ProgressionConsole({ availableBatches }: { availableBatches: str
               const isSelected = selectedSemesters.includes(sem);
               return (
                 <button
+                  data-list-item
                   key={sem}
                   type="button"
                   onClick={() => handleSemesterClick(sem)}

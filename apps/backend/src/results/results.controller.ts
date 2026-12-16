@@ -1,5 +1,17 @@
-import { Controller, Get, Res, Patch, Post, Param, Body, ParseIntPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Res,
+  Patch,
+  Post,
+  Param,
+  Body,
+  ParseIntPipe,
+  Query,
+  Sse,
+} from '@nestjs/common';
 import { ResultsService } from './results.service';
+import { ResultsUpdatesService } from './results-updates.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { UserRole } from '@ems/shared';
@@ -7,7 +19,10 @@ import { Response } from 'express';
 
 @Controller('results')
 export class ResultsController {
-  constructor(private readonly resultsService: ResultsService) {}
+  constructor(
+    private readonly resultsService: ResultsService,
+    private readonly resultsUpdates: ResultsUpdatesService,
+  ) {}
 
   @Get('my-report')
   @Roles(UserRole.STUDENT)
@@ -18,6 +33,12 @@ export class ResultsController {
       message: 'Student academic report retrieved successfully',
       data: report,
     };
+  }
+
+  @Sse('my-report/events')
+  @Roles(UserRole.STUDENT)
+  watchMyReport(@GetUser('id') studentUserId: number) {
+    return this.resultsUpdates.watchStudentReport(studentUserId);
   }
 
   @Get('my-report/pdf')

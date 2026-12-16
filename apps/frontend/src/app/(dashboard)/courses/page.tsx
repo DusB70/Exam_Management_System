@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -660,8 +661,7 @@ export default function CoursesManagementPage() {
                           className="text-center py-20 text-muted-foreground"
                         >
                           <span className="inline-flex items-center gap-2">
-                            <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-                            Loading courses catalog (ordered by semester)...
+                            <LatticeLoader />
                           </span>
                         </td>
                       </tr>
@@ -922,8 +922,7 @@ export default function CoursesManagementPage() {
                       <tr>
                         <td colSpan={9} className="text-center py-20 text-muted-foreground">
                           <span className="inline-flex items-center gap-2">
-                            <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-                            Loading course marker allocations...
+                            <LatticeLoader />
                           </span>
                         </td>
                       </tr>
@@ -1004,6 +1003,7 @@ export default function CoursesManagementPage() {
                                   <div className="space-y-0.5">
                                     {c.lecturers.map((l: any) => (
                                       <div
+                                        data-list-item
                                         key={l.lecturer_id}
                                         className="text-xs font-medium text-foreground"
                                       >
@@ -1019,6 +1019,7 @@ export default function CoursesManagementPage() {
                                   <div className="space-y-0.5">
                                     {c.external_lecturers.map((ext: any) => (
                                       <div
+                                        data-list-item
                                         key={ext.id}
                                         className="text-xs font-medium text-foreground"
                                       >
@@ -1099,6 +1100,7 @@ export default function CoursesManagementPage() {
                                       : addM.name || 'Faculty Marker';
                                   return (
                                     <div
+                                      data-list-item
                                       key={addM.id || idx}
                                       className="flex items-center gap-1 text-xs text-foreground"
                                     >

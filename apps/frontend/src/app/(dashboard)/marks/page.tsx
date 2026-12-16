@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -175,7 +176,6 @@ export default function MarksRegistryPage() {
   const [firstMarkerExpectedTotal, setFirstMarkerExpectedTotal] = useState<number>(100);
 
   // Snapshot of CA marks when published to detect modifications
-  const [lastPublishedCaSnapshot, setLastPublishedCaSnapshot] = useState<string>('');
 
   // Modal State for Adding New Assessment
   const [showAddAssessmentModal, setShowAddAssessmentModal] = useState<boolean>(false);
@@ -428,12 +428,6 @@ export default function MarksRegistryPage() {
         expected_total: expTotal,
       }));
 
-      if (gridData.course?.ca_published) {
-        setLastPublishedCaSnapshot(JSON.stringify({ draft, caMarks: subConfig.caMarks || {} }));
-      } else {
-        setLastPublishedCaSnapshot('');
-      }
-
       if (
         isCaOnly &&
         (gridSubpart === '1st_marker' || gridSubpart === '2nd_marker' || gridSubpart === 'detailed')
@@ -544,18 +538,6 @@ export default function MarksRegistryPage() {
     );
     return hasInDraft || hasInCaMarks;
   }, [gridMarksDraft, caMarksData]);
-
-  const isCaMarksDirty = useMemo(() => {
-    if (!lastPublishedCaSnapshot) return false;
-    const currentSnapshot = JSON.stringify({
-      draft: gridMarksDraft,
-      caMarks: caMarksData,
-    });
-    return currentSnapshot !== lastPublishedCaSnapshot;
-  }, [gridMarksDraft, caMarksData, lastPublishedCaSnapshot]);
-
-  const canPublishCaMarks =
-    hasEnteredCaMarks && (!gridData?.course?.ca_published || isCaMarksDirty);
 
   // Auto-save marks draft on user input changes
   useEffect(() => {
@@ -968,7 +950,6 @@ export default function MarksRegistryPage() {
     setIsActioningCA(true);
     try {
       await apiClient.post(`/marks/courses/${selectedCourseId}/publish-ca`);
-      setLastPublishedCaSnapshot(JSON.stringify({ draft: gridMarksDraft, caMarks: caMarksData }));
       toast.success('Continuous Assessment (CA) marks published to students!');
       setSuccessMsg('Continuous Assessment (CA) marks published to students!');
       refetchGrid();
@@ -2684,12 +2665,8 @@ export default function MarksRegistryPage() {
                         )) && (
                         <button
                           onClick={handlePublishCA}
-                          disabled={isActioningCA || !canPublishCaMarks || isLockedAfterSubmission}
-                          title={
-                            gridData.course?.ca_published && !isCaMarksDirty
-                              ? 'Continuous Assessment marks are published. Modify marks to re-publish.'
-                              : 'Publish Continuous Assessment marks to students'
-                          }
+                          disabled={isActioningCA || !hasEnteredCaMarks || isLockedAfterSubmission}
+                          title="Publish Continuous Assessment marks to students"
                           className="px-4 py-2 bg-secondary text-red-400 hover:bg-secondary/80 border border-red-500/30 font-bold rounded-xl transition text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shadow-sm"
                         >
                           <Award className="h-3.5 w-3.5" />
@@ -4324,6 +4301,7 @@ export default function MarksRegistryPage() {
 
                             return (
                               <div
+                                data-list-item
                                 key={exam.exam_id}
                                 className="p-4 bg-secondary/15 rounded-2xl border border-border/40 space-y-3"
                               >
@@ -4647,6 +4625,7 @@ export default function MarksRegistryPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                       {customConfig.grade_ranges.map((range: any, idx: number) => (
                         <div
+                          data-list-item
                           key={range.grade + idx}
                           className="p-3 bg-secondary/10 rounded-xl border border-border/45 flex flex-col items-center relative group"
                         >
@@ -4981,8 +4960,7 @@ export default function MarksRegistryPage() {
             <div className="space-y-4 animate-fadeIn">
               {isReviewQueueLoading ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                  Loading review queue...
+                  <LatticeLoader />
                 </div>
               ) : reviewQueueData.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground text-xs border border-dashed border-border/60 rounded-2xl">
@@ -4993,6 +4971,7 @@ export default function MarksRegistryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {visibleReviewQueue.map((c: any) => (
                       <div
+                        data-list-item
                         key={c.course_id}
                         className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/30 transition"
                       >
@@ -5048,8 +5027,7 @@ export default function MarksRegistryPage() {
             <div className="space-y-4 animate-fadeIn">
               {isReceivedQueueLoading ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                  Loading received queue...
+                  <LatticeLoader />
                 </div>
               ) : receivedQueueData.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground text-xs border border-dashed border-border/60 rounded-2xl">
@@ -5060,6 +5038,7 @@ export default function MarksRegistryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {visibleReceivedQueue.map((c: any) => (
                       <div
+                        data-list-item
                         key={c.course_id}
                         className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/30 transition"
                       >
@@ -5123,8 +5102,7 @@ export default function MarksRegistryPage() {
             <div className="space-y-4 animate-fadeIn">
               {isApprovedDirectoryLoading ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                  Loading approved directory...
+                  <LatticeLoader />
                 </div>
               ) : approvedDirectoryData.length === 0 ? (
                 <div className="py-12 text-center text-muted-foreground text-xs border border-dashed border-border/60 rounded-2xl">
@@ -5135,6 +5113,7 @@ export default function MarksRegistryPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {visibleApprovedDirectory.map((c: any) => (
                       <div
+                        data-list-item
                         key={c.course_id}
                         className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md"
                       >
@@ -5211,8 +5190,7 @@ export default function MarksRegistryPage() {
                 <div className="bg-card/20 border border-border/60 rounded-3xl p-6 backdrop-blur-sm space-y-4">
                   {isCombinedLoading ? (
                     <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
-                      Loading combined course data...
+                      <LatticeLoader />
                     </div>
                   ) : !combinedResults?.students || combinedResults.students.length === 0 ? (
                     <div className="py-12 text-center text-muted-foreground text-xs border border-dashed border-border/60 rounded-2xl">
@@ -5311,8 +5289,7 @@ export default function MarksRegistryPage() {
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
                   {isStaffGridLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
-                      Loading marksheet details...
+                      <LatticeLoader />
                     </div>
                   ) : !staffGridData?.students || staffGridData.students.length === 0 ? (
                     <div className="py-20 text-center text-muted-foreground text-sm">

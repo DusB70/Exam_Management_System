@@ -558,6 +558,7 @@ export default function MarkerDialog({
                 <div className="space-y-3">
                   {additionalFirstMarkers.map((item, idx) => (
                     <div
+                      data-list-item
                       key={item.id}
                       className="p-3.5 bg-background/80 border border-border/70 rounded-xl space-y-2.5"
                     >

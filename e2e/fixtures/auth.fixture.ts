@@ -70,12 +70,12 @@ export async function mockGuestUser(page: Page) {
       return route.fulfill({ status: 204, headers: CORS_HEADERS });
     }
     await route.fulfill({
-      status: 401,
+      status: 200,
       headers: CORS_HEADERS,
       contentType: 'application/json',
       body: JSON.stringify({
-        success: false,
-        message: 'Unauthorized',
+        success: true,
+        user: null,
       }),
     });
   });

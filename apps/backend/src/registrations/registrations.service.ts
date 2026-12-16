@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CourseRegistration } from '@prisma/client';
+import { CourseRegistration, Prisma, StudentCourseGrade } from '@prisma/client';
 import { RegisterCoursesDto } from './dtos/registrations.dto';
+import { WindowType } from '../courses/dtos/registration-periods.dto';
 
 @Injectable()
 export class RegistrationsService {
@@ -24,7 +25,7 @@ export class RegistrationsService {
 
   async getActivePeriodForStudent(
     userId: number,
-    windowType: string = 'SEMESTER_REGISTRATION',
+    windowType: WindowType = WindowType.SEMESTER_REGISTRATION,
   ): Promise<any> {
     const student = await this.getStudentByUserId(userId);
     const now = new Date();
@@ -35,16 +36,22 @@ export class RegistrationsService {
         start_date: { lte: now },
         end_date: { gte: now },
         window_type: windowType,
-        OR: student.batch ? [{ batch: student.batch }, { batch: null }] : undefined,
+        semester:
+          windowType === WindowType.SEMESTER_REGISTRATION
+            ? (student.current_semester ?? '1.1')
+            : undefined,
+        OR: student.batch ? [{ batch: student.batch }, { batch: null }] : [{ batch: null }],
       },
+      orderBy: [{ batch: { sort: 'asc', nulls: 'last' } }, { start_date: 'desc' }],
     });
 
     if (!period) return null;
 
     // Check if student has progression hold
     if (
-      student.progression_status === 'HOLD_REMEDIATION' ||
-      student.progression_status === 'HOLD_BATCH_DEMOTION'
+      windowType === WindowType.SEMESTER_REGISTRATION &&
+      (student.progression_status === 'HOLD_REMEDIATION' ||
+        student.progression_status === 'HOLD_BATCH_DEMOTION')
     ) {
       return null;
     }
@@ -233,7 +240,7 @@ export class RegistrationsService {
     }
 
     // 1. Verify Active Registration Period
-    const period = await this.getActivePeriodForStudent(userId, 'SEMESTER_REGISTRATION');
+    const period = await this.getActivePeriodForStudent(userId, WindowType.SEMESTER_REGISTRATION);
     if (!period) {
       throw new BadRequestException(
         `Registration window is closed or suspended for Enrollment Year ${student.batch || '21/22'}`,
@@ -321,8 +328,7 @@ export class RegistrationsService {
             data: {
               student_id: student.student_id,
               course_id: course.course_id,
-              attempt_type:
-                period.window_type === 'MEDICAL_REPEAT_REGISTRATION' ? 'REPEAT' : 'PROPER',
+              attempt_type: 'PROPER',
             },
           });
 
@@ -538,13 +544,89 @@ export class RegistrationsService {
     return result;
   }
 
+  private canRegisterRepeat(grades: StudentCourseGrade[], registeredAttempt: number) {
+    const latestGrade = grades[0];
+    if (!latestGrade?.is_published) return false;
+
+    return (
+      latestGrade.grade !== 'Pending' &&
+      latestGrade.attempt_number >= registeredAttempt &&
+      latestGrade.attempt_number < 3 &&
+      !this.hasPassingGrade(grades)
+    );
+  }
+
+  private hasPassingGrade(grades: StudentCourseGrade[]) {
+    return grades.some(
+      (grade) =>
+        grade.is_published &&
+        grade.grade_point >= 2 &&
+        !grade.is_violated &&
+        grade.grade !== 'VIOLATED',
+    );
+  }
+
+  private async getApprovedMedicalSubjects(studentId: number) {
+    const medicals = await this.prisma.medicalSubmission.findMany({
+      where: { student_id: studentId, status: 'APPROVED' },
+      select: { subjects: true },
+    });
+    return medicals.flatMap(({ subjects }) =>
+      Array.isArray(subjects)
+        ? subjects.filter(
+            (subject): subject is Prisma.JsonObject =>
+              !!subject && typeof subject === 'object' && !Array.isArray(subject),
+          )
+        : [],
+    );
+  }
+
+  private canRegisterMedical(
+    subjects: Prisma.JsonObject[],
+    registration: CourseRegistration | null,
+    courseCode: string,
+  ) {
+    if (!registration || registration.attempt_number >= 3) return false;
+    return subjects.some((subject) => {
+      const matchesCourse =
+        typeof subject.course_id === 'number'
+          ? subject.course_id === registration.course_id
+          : typeof subject.course_code === 'string' &&
+            subject.course_code.trim().toUpperCase() === courseCode.toUpperCase();
+      if (!matchesCourse) return false;
+      if (typeof subject.attempt_number === 'number') {
+        return subject.attempt_number === registration.attempt_number;
+      }
+      return (
+        typeof subject.date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(subject.date) &&
+        (registration.registration_date
+          ? registration.registration_date.toISOString().slice(0, 10) <= subject.date
+          : registration.attempt_number === 1)
+      );
+    });
+  }
+
   async getRepeatEligibleCourses(userId: number) {
     const student = await this.getStudentByUserId(userId);
 
     const allGrades = await this.prisma.studentCourseGrade.findMany({
       where: { student_id: student.student_id },
       include: { course: true },
+      orderBy: { attempt_number: 'desc' },
     });
+    const registrations = await this.prisma.courseRegistration.findMany({
+      where: { student_id: student.student_id },
+      include: { course: true },
+      orderBy: { attempt_number: 'desc' },
+    });
+    const lastRegistration = new Map<number, (typeof registrations)[number]>();
+    for (const registration of registrations) {
+      if (!lastRegistration.has(registration.course_id)) {
+        lastRegistration.set(registration.course_id, registration);
+      }
+    }
+    const approvedSubjects = await this.getApprovedMedicalSubjects(student.student_id);
 
     const courseGradesMap = new Map<number, typeof allGrades>();
     for (const g of allGrades) {
@@ -556,16 +638,42 @@ export class RegistrationsService {
 
     const eligibleCourses: any[] = [];
 
+    for (const registration of lastRegistration.values()) {
+      const course = registration.course;
+      if (
+        !approvedSubjects.length ||
+        !this.canRegisterMedical(approvedSubjects, registration, course.course_code)
+      )
+        continue;
+      const grades = courseGradesMap.get(course.course_id) ?? [];
+      if (grades[0]?.attempt_number > registration.attempt_number || this.hasPassingGrade(grades))
+        continue;
+      eligibleCourses.push({
+        course_id: course.course_id,
+        course_code: course.course_code,
+        course_name: course.course_name,
+        credit_value: Number(course.credit_value),
+        semester: course.semester,
+        previous_grade: grades[0]?.is_published ? grades[0].grade : null,
+        previous_grade_point: grades[0]?.is_published ? grades[0].grade_point : null,
+        attempt_count: registration.attempt_number,
+        next_attempt_number: registration.attempt_number + 1,
+        max_allowed_grade: null,
+        attempt_label: 'Medical',
+        registration_kind: 'MEDICAL',
+      });
+      courseGradesMap.delete(course.course_id);
+    }
+
     for (const grades of courseGradesMap.values()) {
-      grades.sort((a, b) => b.attempt_number - a.attempt_number);
-
       const latestGrade = grades[0];
-      const maxAttempt = grades.reduce((max, g) => Math.max(max, g.attempt_number), 0);
-      const hasPassed = grades.some(
-        (g) => g.grade_point >= 2.0 && !g.is_violated && g.grade !== 'VIOLATED',
-      );
-
-      if (!hasPassed && maxAttempt < 3) {
+      if (
+        this.canRegisterRepeat(
+          grades,
+          lastRegistration.get(latestGrade.course_id)?.attempt_number ?? 1,
+        )
+      ) {
+        const maxAttempt = latestGrade.attempt_number;
         const targetCourse = latestGrade.course;
         eligibleCourses.push({
           course_id: targetCourse.course_id,
@@ -579,13 +687,14 @@ export class RegistrationsService {
           next_attempt_number: maxAttempt + 1,
           max_allowed_grade: 'C',
           attempt_label: maxAttempt + 1 === 2 ? 'Repeat 1' : 'Repeat 2',
+          registration_kind: 'REPEAT',
         });
       }
     }
 
     const activePeriod = await this.getActivePeriodForStudent(
       userId,
-      'MEDICAL_REPEAT_REGISTRATION',
+      WindowType.MEDICAL_REPEAT_REGISTRATION,
     );
 
     return {
@@ -599,7 +708,7 @@ export class RegistrationsService {
 
     const activePeriod = await this.getActivePeriodForStudent(
       userId,
-      'MEDICAL_REPEAT_REGISTRATION',
+      WindowType.MEDICAL_REPEAT_REGISTRATION,
     );
     if (!activePeriod) {
       throw new BadRequestException(
@@ -614,44 +723,63 @@ export class RegistrationsService {
       throw new NotFoundException(`Course with ID ${courseId} not found.`);
     }
 
-    const existingRegs = await this.prisma.courseRegistration.findMany({
+    const existingReg = await this.prisma.courseRegistration.findFirst({
+      where: { student_id: student.student_id, course_id: courseId },
+      orderBy: { attempt_number: 'desc' },
+    });
+    const grades = await this.prisma.studentCourseGrade.findMany({
       where: { student_id: student.student_id, course_id: courseId },
       orderBy: { attempt_number: 'desc' },
     });
 
-    const maxAttempt = existingRegs.length > 0 ? existingRegs[0].attempt_number : 1;
-    if (maxAttempt >= 3) {
+    const registeredAttempt = existingReg?.attempt_number ?? 1;
+    if (Math.max(registeredAttempt, grades[0]?.attempt_number ?? 1) >= 3) {
       throw new BadRequestException('Maximum repeat attempts (3) already reached for this course.');
     }
+    const approvedSubjects = await this.getApprovedMedicalSubjects(student.student_id);
+    const isMedical =
+      !(grades[0]?.attempt_number > registeredAttempt) &&
+      !this.hasPassingGrade(grades) &&
+      this.canRegisterMedical(approvedSubjects, existingReg, course.course_code);
+    if (!isMedical && !this.canRegisterRepeat(grades, registeredAttempt)) {
+      throw new BadRequestException('Course is not eligible for repeat or medical registration.');
+    }
 
-    const nextAttempt = maxAttempt + 1;
-    const attemptType = nextAttempt === 2 ? 'REPEAT_1' : 'REPEAT_2';
+    const nextAttempt = Math.max(registeredAttempt, grades[0]?.attempt_number ?? 1) + 1;
+    const attemptType = isMedical ? 'MEDICAL' : nextAttempt === 2 ? 'REPEAT_1' : 'REPEAT_2';
 
-    const registration = await this.prisma.courseRegistration.create({
-      data: {
-        student_id: student.student_id,
-        course_id: courseId,
-        attempt_number: nextAttempt,
-        attempt_type: attemptType,
-        is_held: false,
-      },
-    });
-
-    await this.prisma.studentCourseGrade.create({
-      data: {
-        student_id: student.student_id,
-        course_id: courseId,
-        attempt_number: nextAttempt,
-        attempt_type: attemptType,
-        max_allowed_grade: 'C',
-        grade: 'Pending',
-        grade_point: 0.0,
-      },
-    });
+    let registration: CourseRegistration;
+    try {
+      registration = await this.prisma.$transaction(async (tx) => {
+        const attempt = {
+          student_id: student.student_id,
+          course_id: courseId,
+          attempt_number: nextAttempt,
+          attempt_type: attemptType,
+        };
+        const created = await tx.courseRegistration.create({
+          data: { ...attempt, is_held: false },
+        });
+        await tx.studentCourseGrade.create({
+          data: {
+            ...attempt,
+            max_allowed_grade: isMedical ? null : 'C',
+            grade: 'Pending',
+            grade_point: 0,
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new BadRequestException('This repeat attempt has already been registered.');
+      }
+      throw error;
+    }
 
     await this.auditService.logAction(
       userId,
-      'REPEAT_EXAM_REGISTER',
+      isMedical ? 'MEDICAL_EXAM_REGISTER' : 'REPEAT_EXAM_REGISTER',
       'course_registrations',
       registration.registration_id.toString(),
       null,
@@ -845,6 +973,7 @@ export class RegistrationsService {
       let totalConsideredCredits = 0;
 
       for (const semGpa of student.semester_gpas) {
+        if (!semGpa.is_published) continue;
         semesterGpaMap[semGpa.semester] = {
           gpa: semGpa.semester_gpa,
           credits: semGpa.total_credits || 0,

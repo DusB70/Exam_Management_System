@@ -122,6 +122,7 @@ export default function Hero() {
       <div className="absolute inset-0 z-0">
         {heroImages.map((image, index) => (
           <div
+            data-list-item
             key={index}
             className={`absolute inset-0 h-screen w-full transition-opacity duration-1000 ${
               index === currentImageIndex ? 'opacity-100' : 'opacity-0'
@@ -181,7 +182,7 @@ export default function Hero() {
               className="mt-12 flex flex-wrap gap-10 border-t border-slate-200 pt-6 dark:border-white/15"
             >
               {stats.map((stat) => (
-                <div key={stat.label}>
+                <div data-list-item key={stat.label}>
                   <p className="text-3xl font-extrabold text-slate-900 dark:text-white">
                     {stat.value}
                   </p>

@@ -36,6 +36,10 @@ export class CourseSpecializationDto {
 }
 
 export class CreateCourseDto {
+  @IsOptional()
+  @IsBoolean()
+  isGpa?: boolean;
+
   @IsString()
   @IsNotEmpty({ message: 'Course code is required' })
   courseCode!: string;
@@ -80,6 +84,10 @@ export class CreateCourseDto {
 }
 
 export class UpdateCourseDto {
+  @IsOptional()
+  @IsBoolean()
+  isGpa?: boolean;
+
   @IsString()
   @IsOptional()
   courseCode?: string;

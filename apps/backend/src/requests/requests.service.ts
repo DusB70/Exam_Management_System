@@ -2,12 +2,37 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import { MedicalSubmission, Prisma } from '@prisma/client';
+
+interface MedicalSubject {
+  timetable_id: number;
+  exam_name: string;
+  course_id: number;
+  course_code: string;
+  title: string;
+  semester: string;
+  date: string;
+  attempt_number: number;
+}
+
+type MedicalOption = MedicalSubject & {
+  status: 'AVAILABLE' | 'SUBMITTED' | 'EXPIRED' | 'UPCOMING';
+  deadline: { date: string; days_remaining: number } | null;
+};
+
+const medicalDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Colombo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 @Injectable()
 export class RequestsService {
@@ -59,93 +84,250 @@ export class RequestsService {
   // MEDICAL SUBMISSIONS
   // ==========================================
 
+  async getMedicalOptions(userId: number): Promise<MedicalOption[]> {
+    const student = await this.getStudentByUserId(userId);
+    return this.findMedicalOptions(student.student_id, student.batch);
+  }
+
+  private async findMedicalOptions(
+    studentId: number,
+    batch: string | null,
+    timetableIds?: number[],
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<MedicalOption[]> {
+    if (!batch) return [];
+
+    const today = new Date(`${medicalDateFormat.format(new Date())}T00:00:00.000Z`);
+    const timetables = await db.examTimetable.findMany({
+      where: {
+        timetable_id: timetableIds ? { in: timetableIds } : undefined,
+        batch,
+        is_published: true,
+        exam_name: { not: null },
+        course: { registrations: { some: { student_id: studentId } } },
+      },
+      include: {
+        course: {
+          select: {
+            course_code: true,
+            course_name: true,
+            semester: true,
+            registrations: {
+              where: { student_id: studentId },
+              orderBy: { attempt_number: 'desc' },
+              select: { attempt_number: true, registration_date: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ exam_date: 'desc' }, { start_time: 'asc' }, { timetable_id: 'asc' }],
+    });
+
+    const submissions = await db.medicalSubmission.findMany({
+      where: { student_id: studentId },
+      select: { subjects: true },
+    });
+    const submittedCourseIds = new Set<number>();
+    const submittedCourseCodes = new Set<string>();
+    for (const { subjects } of submissions) {
+      if (!Array.isArray(subjects)) continue;
+      for (const subject of subjects) {
+        if (!subject || typeof subject !== 'object' || Array.isArray(subject)) continue;
+        if (typeof subject.course_id === 'number') {
+          submittedCourseIds.add(subject.course_id);
+        } else {
+          const code = subject.course_code ?? subject.code;
+          if (typeof code === 'string') submittedCourseCodes.add(code.trim().toUpperCase());
+        }
+      }
+    }
+
+    return timetables.flatMap((exam) => {
+      const date = exam.exam_date.toISOString().slice(0, 10);
+      const attempt = exam.course.registrations.find(
+        (registration) =>
+          !registration.registration_date ||
+          medicalDateFormat.format(registration.registration_date) <= date,
+      );
+      if (!attempt || !exam.exam_name?.trim()) return [];
+      const submitted =
+        submittedCourseIds.has(exam.course_id) ||
+        submittedCourseCodes.has(exam.course.course_code.trim().toUpperCase());
+      const deadlineDate = new Date(exam.exam_date);
+      deadlineDate.setUTCDate(deadlineDate.getUTCDate() + 14);
+      let status: MedicalOption['status'] = 'AVAILABLE';
+      if (submitted) status = 'SUBMITTED';
+      else if (deadlineDate < today) status = 'EXPIRED';
+      else if (exam.exam_date > today) status = 'UPCOMING';
+      return [
+        {
+          timetable_id: exam.timetable_id,
+          exam_name: exam.exam_name,
+          course_id: exam.course_id,
+          course_code: exam.course.course_code,
+          title: exam.course.course_name,
+          semester: exam.course.semester,
+          date,
+          attempt_number: attempt.attempt_number,
+          status,
+          deadline:
+            status === 'AVAILABLE'
+              ? {
+                  date: deadlineDate.toISOString().slice(0, 10),
+                  days_remaining: Math.round(
+                    (deadlineDate.getTime() - today.getTime()) / 86_400_000,
+                  ),
+                }
+              : null,
+        },
+      ];
+    });
+  }
+
   async createMedicalSubmission(
     userId: number,
-    examName: string,
-    subjects: any[],
+    timetableIds: unknown,
     medicalCertFile: Express.Multer.File,
     requestLetterFile?: Express.Multer.File,
   ) {
+    if (
+      !Array.isArray(timetableIds) ||
+      timetableIds.length === 0 ||
+      timetableIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
+    ) {
+      throw new BadRequestException('Select at least one missed subject from your timetable.');
+    }
+    const ids = [...new Set<number>(timetableIds)];
     const student = await this.getStudentByUserId(userId);
+    this.validateMedicalSelection(
+      await this.findMedicalOptions(student.student_id, student.batch, ids),
+      ids.length,
+    );
 
-    if (!examName || examName.trim() === '') {
-      throw new BadRequestException('Examination name is required.');
-    }
-    if (!subjects || subjects.length === 0) {
-      throw new BadRequestException('At least one missed course entry is required.');
-    }
+    let certificate: string | undefined;
+    let letter: string | undefined;
+    try {
+      certificate = await this.saveFile(medicalCertFile);
+      letter = requestLetterFile ? await this.saveFile(requestLetterFile) : undefined;
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const current = await this.findMedicalOptions(student.student_id, student.batch, ids, tx);
+          this.validateMedicalSelection(current, ids.length);
 
-    const now = new Date();
-
-    // Enforce 14-day medical submission rule
-    for (const sub of subjects) {
-      const code = (sub.course_code || sub.code || '').trim();
-      const dateVal = sub.date;
-
-      let examDate: Date | null = null;
-      if (dateVal) {
-        if (dateVal instanceof Date) {
-          examDate = dateVal;
-        } else {
-          const parts = String(dateVal).split(/[-/.]/);
-          if (parts.length === 3) {
-            if (parts[0].length === 4) {
-              examDate = new Date(
-                Date.UTC(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])),
-              );
-            } else {
-              examDate = new Date(
-                Date.UTC(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])),
-              );
-            }
-          } else {
-            examDate = new Date(dateVal);
+          const groups = new Map<string, MedicalSubject[]>();
+          for (const {
+            timetable_id,
+            exam_name,
+            course_id,
+            course_code,
+            title,
+            semester,
+            date,
+            attempt_number,
+          } of current) {
+            const key = JSON.stringify([semester, exam_name]);
+            const group = groups.get(key) ?? [];
+            group.push({
+              timetable_id,
+              exam_name,
+              course_id,
+              course_code,
+              title,
+              semester,
+              date,
+              attempt_number,
+            });
+            groups.set(key, group);
           }
-        }
-      }
 
-      // Check DB for timetable entry matching course code
-      if (code) {
-        const timetable = await this.prisma.examTimetable.findFirst({
-          where: {
-            course: {
-              course_code: { equals: code, mode: 'insensitive' },
-            },
-          },
-          orderBy: { exam_date: 'desc' },
-        });
-        if (timetable && timetable.exam_date) {
-          examDate = timetable.exam_date;
-        }
-      }
-
-      if (examDate && !isNaN(examDate.getTime())) {
-        const diffMs = now.getTime() - examDate.getTime();
-        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-        if (diffDays > 14) {
-          throw new BadRequestException(
-            `Medical submission deadline has expired for course '${code || 'selected course'}'. Medicals must be submitted within 14 days of the examination date (${diffDays} days elapsed).`,
+          return Promise.all(
+            Array.from(groups.values(), (group) =>
+              tx.medicalSubmission.create({
+                data: {
+                  student_id: student.student_id,
+                  exam_name: group[0].exam_name,
+                  subjects: group.map((subject) => ({ ...subject })),
+                  medical_certificate_url: certificate,
+                  request_letter_url: letter,
+                },
+              }),
+            ),
           );
-        }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      await Promise.all([this.removeUploadedFile(certificate), this.removeUploadedFile(letter)]);
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException(
+          'Medical submissions changed while you were applying. Review the subject list and try again.',
+        );
       }
+      throw error;
     }
+  }
 
-    const medicalCertUrl = await this.saveFile(medicalCertFile);
-    let requestLetterUrl = null;
-    if (requestLetterFile) {
-      requestLetterUrl = await this.saveFile(requestLetterFile);
+  private validateMedicalSelection(subjects: MedicalOption[], expectedCount: number) {
+    if (subjects.length !== expectedCount) {
+      throw new BadRequestException('Select subjects from your published timetable.');
     }
+    const submitted = subjects.find((subject) => subject.status === 'SUBMITTED');
+    if (submitted) {
+      throw new ConflictException(
+        `A medical has already been submitted for ${submitted.course_code}.`,
+      );
+    }
+    const unavailable = subjects.find((subject) => subject.status !== 'AVAILABLE');
+    if (unavailable) {
+      const reason =
+        unavailable.status === 'UPCOMING'
+          ? 'The exam has not taken place yet'
+          : 'The 14-day deadline has passed';
+      throw new BadRequestException(`${reason} for ${unavailable.course_code}.`);
+    }
+    if (new Set(subjects.map((subject) => subject.course_id)).size !== subjects.length) {
+      throw new BadRequestException('Select each subject only once.');
+    }
+  }
 
-    return this.prisma.medicalSubmission.create({
-      data: {
-        student_id: student.student_id,
-        exam_name: examName,
-        subjects: subjects,
-        medical_certificate_url: medicalCertUrl,
-        request_letter_url: requestLetterUrl,
-        status: 'PENDING',
-      },
-    });
+  private async describeMedicalSemesters<T extends MedicalSubmission>(medicals: T[]) {
+    const subjectsOf = (medical: T) =>
+      Array.isArray(medical.subjects)
+        ? (medical.subjects.filter(
+            (subject) => subject && typeof subject === 'object' && !Array.isArray(subject),
+          ) as Partial<MedicalSubject>[])
+        : [];
+    const legacyCodes = [
+      ...new Set(
+        medicals.flatMap((medical) =>
+          subjectsOf(medical)
+            .filter((subject) => !subject.semester && subject.course_code)
+            .map((subject) => subject.course_code.toUpperCase()),
+        ),
+      ),
+    ];
+    const courses = legacyCodes.length
+      ? await this.prisma.course.findMany({
+          where: { course_code: { in: legacyCodes, mode: 'insensitive' } },
+          select: { course_code: true, semester: true },
+        })
+      : [];
+    const semesterByCode = new Map(
+      courses.map((course) => [course.course_code.toUpperCase(), course.semester]),
+    );
+    return medicals.map((medical) => ({
+      ...medical,
+      semesters: [
+        ...new Set(
+          subjectsOf(medical)
+            .map(
+              (subject) =>
+                subject.semester || semesterByCode.get(subject.course_code?.toUpperCase()),
+            )
+            .filter(Boolean),
+        ),
+      ].sort(),
+    }));
   }
 
   // ==========================================
@@ -238,7 +420,7 @@ export class RequestsService {
       }),
     ]);
 
-    return { medicals, graces, recorrections };
+    return { medicals: await this.describeMedicalSemesters(medicals), graces, recorrections };
   }
 
   // Staff endpoint: Fetch all requests from all students
@@ -273,7 +455,7 @@ export class RequestsService {
       }),
     ]);
 
-    return { medicals, graces, recorrections };
+    return { medicals: await this.describeMedicalSemesters(medicals), graces, recorrections };
   }
 
   // Update submission status (Approve/Reject)
@@ -382,8 +564,14 @@ export class RequestsService {
         }
       }
       await this.prisma.medicalSubmission.delete({ where: { medical_id: id } });
-      await this.removeUploadedFile(record.medical_certificate_url);
-      await this.removeUploadedFile(record.request_letter_url);
+      for (const filename of [record.medical_certificate_url, record.request_letter_url]) {
+        if (!filename) continue;
+        const remaining = await this.prisma.medicalSubmission.findFirst({
+          where: { OR: [{ medical_certificate_url: filename }, { request_letter_url: filename }] },
+          select: { medical_id: true },
+        });
+        if (!remaining) await this.removeUploadedFile(filename);
+      }
       return { medical_id: id };
     }
 

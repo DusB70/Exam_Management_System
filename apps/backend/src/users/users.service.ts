@@ -208,6 +208,10 @@ export class UsersService {
             user_id: user.user_id,
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
+            university_email: studentProfile.universityEmail,
+            enrollment_date: studentProfile.enrollmentDate
+              ? new Date(studentProfile.enrollmentDate)
+              : studentProfile.enrollmentDate,
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',
@@ -278,6 +282,7 @@ export class UsersService {
             user_id: user.user_id,
             employee_number: lecturerProfile.employeeNumber,
             department_id: lecturerProfile.departmentId,
+            designation: lecturerProfile.designation,
             specialization: lecturerProfile.specialization || null,
             is_head: lecturerProfile.isHead || false,
             is_dean: lecturerProfile.isDean || false,
@@ -412,6 +417,10 @@ export class UsersService {
             user_id: userId,
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
+            university_email: studentProfile.universityEmail,
+            enrollment_date: studentProfile.enrollmentDate
+              ? new Date(studentProfile.enrollmentDate)
+              : studentProfile.enrollmentDate,
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',
@@ -419,6 +428,10 @@ export class UsersService {
           update: {
             registration_number: studentProfile.registrationNumber,
             index_number: studentProfile.indexNumber,
+            university_email: studentProfile.universityEmail,
+            enrollment_date: studentProfile.enrollmentDate
+              ? new Date(studentProfile.enrollmentDate)
+              : studentProfile.enrollmentDate,
             degree_id: studentProfile.degreeId,
             specialization_id: studentProfile.specializationId || null,
             batch: studentProfile.batch || '21/22',
@@ -498,6 +511,7 @@ export class UsersService {
             user_id: userId,
             employee_number: lecturerProfile.employeeNumber,
             department_id: lecturerProfile.departmentId,
+            designation: lecturerProfile.designation,
             specialization: lecturerProfile.specialization || null,
             is_head: lecturerProfile.isHead || false,
             is_dean: lecturerProfile.isDean || false,
@@ -505,6 +519,7 @@ export class UsersService {
           update: {
             employee_number: lecturerProfile.employeeNumber,
             department_id: lecturerProfile.departmentId,
+            designation: lecturerProfile.designation,
             specialization: lecturerProfile.specialization || null,
             is_head: lecturerProfile.isHead || false,
             is_dean: lecturerProfile.isDean || false,

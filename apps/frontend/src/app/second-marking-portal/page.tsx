@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -598,16 +599,12 @@ function SecondMarkingPortalContent() {
   } = useProgressiveList<any>(filteredStudents, { resetKey: searchQuery });
 
   // Loading State
-  if (isLoading) {
+  if (isLoading)
     return (
-      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
-        <Loader2 className="h-10 w-10 text-primary animate-spin mb-4" />
-        <p className="text-sm font-semibold text-muted-foreground">
-          Verifying secure magic link token...
-        </p>
+      <div className="grid min-h-screen place-items-center">
+        <LatticeLoader />
       </div>
     );
-  }
 
   // Error / Expired Link Barrier
   if (error || !courseData) {
@@ -1147,11 +1144,8 @@ export default function SecondMarkingPortalPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
-          <Loader2 className="h-10 w-10 text-primary animate-spin mb-4" />
-          <p className="text-sm font-semibold text-muted-foreground">
-            Loading 2nd Marking Portal...
-          </p>
+        <div className="grid min-h-screen place-items-center">
+          <LatticeLoader />
         </div>
       }
     >

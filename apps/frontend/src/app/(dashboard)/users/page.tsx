@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -351,8 +352,7 @@ export default function UsersManagementPage() {
                 <tr>
                   <td colSpan={8} className="text-center py-20 text-muted-foreground">
                     <span className="inline-flex items-center gap-2">
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-                      Loading user records...
+                      <LatticeLoader />
                     </span>
                   </td>
                 </tr>

@@ -3,7 +3,7 @@ import { CoursesService } from './courses.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PeriodStatus } from './dtos/registration-periods.dto';
+import { PeriodStatus, WindowType } from './dtos/registration-periods.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DegreeCourseStatus } from './dtos/courses.dto';
 
@@ -26,6 +26,9 @@ describe('CoursesService', () => {
     },
     degree: {
       findUnique: jest.fn(),
+    },
+    exam: {
+      create: jest.fn(),
     },
     department: {
       findUnique: jest.fn(),
@@ -104,6 +107,7 @@ describe('CoursesService', () => {
         course_name: 'Intro to CS',
         credit_value: 3,
       });
+      mockPrismaService.exam.create.mockResolvedValue({ exam_id: 20 });
 
       const dto = {
         courseCode: 'CS-101',
@@ -117,6 +121,13 @@ describe('CoursesService', () => {
       const result = await service.create(dto, 99);
       expect(result.course_id).toBe(10);
       expect(prisma.course.create).toHaveBeenCalled();
+      expect(prisma.exam.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ course_id: 10, exam_type: 'FINAL', total_marks: 100 }),
+      });
+      expect(prisma.course.update).toHaveBeenCalledWith({
+        where: { course_id: 10 },
+        data: { marks_config: { weights: { 20: 100 }, contributes: { 20: true } } },
+      });
       expect(audit.logAction).toHaveBeenCalledWith(
         99,
         'COURSE_CREATE',
@@ -168,6 +179,39 @@ describe('CoursesService', () => {
   });
 
   describe('createPeriod', () => {
+    it('opens a medical/repeat window alongside an existing semester window', async () => {
+      mockPrismaService.registrationPeriod.findFirst.mockImplementation(async ({ where }) =>
+        where.window_type === WindowType.SEMESTER_REGISTRATION ? { period_id: 1 } : null,
+      );
+      mockPrismaService.registrationPeriod.create.mockResolvedValue({
+        period_id: 2,
+        status: PeriodStatus.OPEN,
+      });
+
+      await service.createPeriod(
+        {
+          academicYear: 2026,
+          semester: '1.1',
+          windowType: WindowType.MEDICAL_REPEAT_REGISTRATION,
+          startDate: '2026-05-01T00:00:00.000Z',
+          endDate: '2026-06-01T00:00:00.000Z',
+          status: PeriodStatus.OPEN,
+        },
+        99,
+      );
+
+      expect(prisma.registrationPeriod.findFirst).toHaveBeenCalledWith({
+        where: {
+          academic_year: 2026,
+          semester: '1.1',
+          window_type: WindowType.MEDICAL_REPEAT_REGISTRATION,
+          status: PeriodStatus.OPEN,
+        },
+      });
+      expect(prisma.registrationPeriod.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ window_type: WindowType.MEDICAL_REPEAT_REGISTRATION }),
+      });
+    });
     it('should throw BadRequestException if start date is after or equal to end date', async () => {
       const dto = {
         academicYear: 2026,

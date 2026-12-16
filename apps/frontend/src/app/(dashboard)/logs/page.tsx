@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -9,7 +10,7 @@ import { useBulkSelection } from '../../../hooks/use-bulk-selection';
 import { BulkDeleteButton, SelectAllCheckbox } from '../../../components/ui/bulk-delete-button';
 import { useProgressiveInfiniteQuery } from '../../../hooks/use-progressive-load';
 import ProgressiveLoadFooter from '../../../components/ui/progressive-load-footer';
-import { Search, Activity, Loader2, Info, X } from 'lucide-react';
+import { Search, Activity, Info, X } from 'lucide-react';
 
 const fetchLogs = async (page: number, limit: number, search: string) => {
   const response = await apiClient.get('/audit-logs', {
@@ -157,8 +158,7 @@ export default function LogsPage() {
                 <tr>
                   <td colSpan={9} className="text-center py-20 text-muted-foreground">
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      Loading system logs...
+                      <LatticeLoader />
                     </span>
                   </td>
                 </tr>

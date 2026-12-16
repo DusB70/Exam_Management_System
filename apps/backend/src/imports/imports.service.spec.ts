@@ -98,6 +98,22 @@ describe('ImportsService', () => {
   });
 
   describe('importStudents', () => {
+    const studentRow = {
+      fullName: 'Alice Example',
+      nameWithInitials: 'A. Example',
+      email: 'alice@example.com',
+      nicNo: '200000000001',
+      dateOfBirth: '2000-01-01',
+      phoneNumber: '0770000000',
+      address: 'Test Address',
+      indexNumber: 'INDEX001',
+      registrationNumber: 'REG001',
+      enrolledDegree: 'CS',
+      enrollmentYear: '25/26',
+      'Enrollment Date': 44805,
+      'University Email': 'alice@university.example',
+    };
+
     it('should throw BadRequestException if parsed rows are empty', async () => {
       mockXlsxParserService.parseBuffer.mockReturnValue([]);
 
@@ -106,36 +122,21 @@ describe('ImportsService', () => {
       );
     });
 
-    it('should throw BadRequestException if department code is not found', async () => {
+    it('should reject a row if the enrolled degree is not found', async () => {
       mockXlsxParserService.parseBuffer.mockReturnValue([
-        {
-          fullName: 'Alice',
-          email: 'alice@example.com',
-          registrationNumber: 'REG001',
-          departmentCode: 'INVALID_DEPT',
-          academicYear: 2026,
-          semester: 1,
-        },
+        { ...studentRow, enrolledDegree: 'UNKNOWN' },
       ]);
-      mockPrismaService.department.findUnique.mockResolvedValue(null); // Not found
+      mockPrismaService.degree.findFirst.mockResolvedValue(null);
 
       await expect(service.importStudents(Buffer.from(''), 99)).rejects.toThrow(
-        BadRequestException,
+        'Enrolled degree "UNKNOWN" not found.',
       );
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
-    it('should import students successfully and write transactional audit logs', async () => {
-      mockXlsxParserService.parseBuffer.mockReturnValue([
-        {
-          fullName: 'Alice',
-          email: 'alice@example.com',
-          registrationNumber: 'REG001',
-          departmentCode: 'CS',
-          academicYear: 2026,
-          semester: 1,
-        },
-      ]);
-      mockPrismaService.department.findUnique.mockResolvedValue({ department_id: 2 });
+    it('should import a student with an enrolled degree and write an audit log', async () => {
+      mockXlsxParserService.parseBuffer.mockReturnValue([studentRow]);
+      mockPrismaService.degree.findFirst.mockResolvedValue({ degree_id: 2 });
       mockPrismaService.user.findUnique.mockResolvedValue(null);
       mockPrismaService.student.findUnique.mockResolvedValue(null);
       mockPrismaService.user.create.mockResolvedValue({ user_id: 10 });
@@ -146,7 +147,26 @@ describe('ImportsService', () => {
       expect(result.success).toBe(true);
       expect(result.count).toBe(1);
       expect(prisma.user.create).toHaveBeenCalled();
-      expect(prisma.student.create).toHaveBeenCalled();
+      expect(prisma.student.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          user_id: 10,
+          degree_id: 2,
+          batch: '25/26',
+          university_email: 'alice@university.example',
+          enrollment_date: new Date('2022-09-01'),
+        }),
+      });
+      expect(mockAuditService.logAction).toHaveBeenCalledWith(
+        99,
+        'USER_CREATE',
+        'users',
+        '10',
+        null,
+        {
+          user: { user_id: 10 },
+          student: { student_id: 5 },
+        },
+      );
     });
   });
 
@@ -226,6 +246,7 @@ describe('ImportsService', () => {
         {
           courseCode: 'EET2101',
           courseName: 'Power Electronics',
+          'GPA Status': 'Non-GPA',
           creditValue: 3,
           semester: '2.1',
           department: 'EET',
@@ -262,7 +283,12 @@ describe('ImportsService', () => {
         maxWait: 15000,
         timeout: 120000,
       });
-      expect(mockPrismaService.course.createMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.course.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({ course_code: 'ITT2101', is_gpa: true }),
+          expect.objectContaining({ course_code: 'EET2101', is_gpa: false }),
+        ],
+      });
       expect(mockPrismaService.courseDegree.createMany).toHaveBeenCalledWith({
         data: [
           { course_id: 101, degree_id: 3, status: 'OPTIONAL' },
@@ -401,6 +427,8 @@ describe('ImportsService', () => {
           fullName: 'Alice',
           nameWithInitials: 'A. Perera',
           email: 'dup@std.ems.edu',
+          'Enrollment Date': '2025-02-30',
+          'University Email': 'invalid-email',
           nicNo: '200115603421',
           dateOfBirth: '2001-05-18',
           phoneNumber: '+94712345678',
@@ -423,6 +451,10 @@ describe('ImportsService', () => {
       );
       expect(res.rows[0].errors).toContain('Index number "TG/2021/101" is already in use.');
       expect(res.rows[0].errors).toContain('Enrolled degree "UNKNOWN" not found in system.');
+      expect(res.rows[0].errors).toContain(
+        'Enrollment Date must be an Excel date or use YYYY-MM-DD.',
+      );
+      expect(res.rows[0].errors).toContain('University Email must be a valid email address.');
     });
 
     it('should pass validation for clean student rows', async () => {
