@@ -8,6 +8,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Header,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -15,6 +16,7 @@ import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dtos/auth.dto';
 import { Public } from './decorators/public.decorator';
 import { GetUser } from './decorators/get-user.decorator';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
+import { SessionCheckGuard } from './guards/session-check.guard';
 import { UserRole } from '@ems/shared';
 
 @Controller('auth')
@@ -137,11 +139,14 @@ export class AuthController {
     return this.authService.resetPassword(resetPasswordDto);
   }
 
+  @Public()
+  @UseGuards(SessionCheckGuard)
+  @Header('Cache-Control', 'no-store')
   @Get('me')
   async getMe(@GetUser() user: any) {
     return {
       success: true,
-      user,
+      user: user ?? null,
     };
   }
 }

@@ -29,6 +29,12 @@ export class RequestsController {
     private readonly pdfService: RequestsPdfService,
   ) {}
 
+  @Get('medical/options')
+  @Roles(UserRole.STUDENT)
+  async getMedicalOptions(@GetUser('id') userId: number) {
+    return { success: true, data: await this.requestsService.getMedicalOptions(userId) };
+  }
+
   // 1. Submit Medical Certificate Form (Files upload)
   @Post('medical')
   @Roles(UserRole.STUDENT)
@@ -40,8 +46,7 @@ export class RequestsController {
   )
   async submitMedical(
     @GetUser('id') userId: number,
-    @Body('exam_name') examName: string,
-    @Body('subjects') subjectsRaw: string,
+    @Body('timetable_ids') timetableIdsRaw: string,
     @UploadedFiles()
     files: {
       medical_certificate?: Express.Multer.File[];
@@ -52,11 +57,11 @@ export class RequestsController {
       throw new BadRequestException('Medical certificate file is required.');
     }
 
-    let subjects: any[] = [];
+    let timetableIds: unknown;
     try {
-      subjects = JSON.parse(subjectsRaw);
+      timetableIds = JSON.parse(timetableIdsRaw);
     } catch {
-      throw new BadRequestException('Invalid subjects data format.');
+      throw new BadRequestException('Select the missed subjects from your examination timetable.');
     }
 
     const medicalCert = files.medical_certificate[0];
@@ -64,8 +69,7 @@ export class RequestsController {
 
     const result = await this.requestsService.createMedicalSubmission(
       userId,
-      examName,
-      subjects,
+      timetableIds,
       medicalCert,
       requestLetter,
     );

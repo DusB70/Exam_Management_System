@@ -56,6 +56,7 @@ export default function HowItWorks() {
 
             return (
               <div
+                data-list-item
                 key={step.number}
                 className="group relative rounded-3xl border border-slate-200 bg-white p-8 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-2 hover:border-[#980000]/40 hover:shadow-xl dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:hover:border-red-500/40 dark:hover:shadow-2xl dark:hover:shadow-red-500/10"
               >

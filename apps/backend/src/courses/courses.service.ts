@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateCourseDto, UpdateCourseDto, AssignMarkersDto } from './dtos/courses.dto';
-import { CreatePeriodDto, PeriodStatus } from './dtos/registration-periods.dto';
+import { CreatePeriodDto, PeriodStatus, WindowType } from './dtos/registration-periods.dto';
 import { Prisma, Course, RegistrationPeriod } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -378,6 +378,7 @@ export class CoursesService {
       courseCode,
       courseName,
       creditValue,
+      isGpa,
       departmentId,
       degrees,
       specializationId,
@@ -415,6 +416,7 @@ export class CoursesService {
           course_code: courseCode,
           course_name: courseName,
           credit_value: new Prisma.Decimal(creditValue),
+          is_gpa: isGpa ?? true,
           department_id: departmentId,
           specialization_id: primarySpecId,
           semester,
@@ -497,6 +499,7 @@ export class CoursesService {
       courseCode,
       courseName,
       creditValue,
+      isGpa,
       departmentId,
       degrees,
       specializationId,
@@ -517,6 +520,7 @@ export class CoursesService {
     const updateData: Prisma.CourseUpdateInput = {};
     if (courseCode) updateData.course_code = courseCode;
     if (courseName) updateData.course_name = courseName;
+    if (typeof isGpa === 'boolean') updateData.is_gpa = isGpa;
     if (creditValue !== undefined) updateData.credit_value = new Prisma.Decimal(creditValue);
     if (semester) updateData.semester = semester;
 
@@ -810,6 +814,7 @@ export class CoursesService {
     executorId: number,
   ): Promise<RegistrationPeriod> {
     const { academicYear, semester, startDate, endDate, status } = createPeriodDto;
+    const windowType = createPeriodDto.windowType ?? WindowType.SEMESTER_REGISTRATION;
 
     // Verify start date is before end date
     const start = new Date(startDate);
@@ -823,6 +828,7 @@ export class CoursesService {
       where: {
         academic_year: academicYear,
         semester,
+        window_type: windowType,
         status: PeriodStatus.OPEN,
       },
     });
@@ -838,7 +844,7 @@ export class CoursesService {
         academic_year: academicYear,
         batch: createPeriodDto.batch || undefined,
         semester,
-        window_type: createPeriodDto.windowType || 'SEMESTER_REGISTRATION',
+        window_type: windowType,
         start_date: start,
         end_date: end,
         status: status || PeriodStatus.CLOSED,
@@ -884,6 +890,7 @@ export class CoursesService {
         where: {
           academic_year: existingPeriod.academic_year,
           semester: existingPeriod.semester,
+          window_type: existingPeriod.window_type,
           status: PeriodStatus.OPEN,
           NOT: { period_id: periodId },
         },

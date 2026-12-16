@@ -1,10 +1,22 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { StudentSemesterGpa } from '@prisma/client';
+import { StudentCourseGrade, StudentSemesterGpa } from '@prisma/client';
 import PDFDocument from 'pdfkit';
 import * as XLSX from 'xlsx';
 import { NotificationsService } from '../notifications/notifications.service';
+import { readCourseMarksConfig, resolveCaAllocation } from '../marks/course-ca-allocation';
+
+function formatPublishedAttempt(attempt: StudentCourseGrade | null) {
+  if (!attempt?.is_published) return null;
+
+  return {
+    grade: attempt.grade,
+    grade_point: attempt.grade_point,
+    marks: attempt.total_marks,
+    is_published: attempt.is_published,
+  };
+}
 
 @Injectable()
 export class ResultsService {
@@ -152,6 +164,7 @@ export class ResultsService {
       include: {
         course: {
           include: {
+            exams: { select: { exam_id: true, exam_type: true } },
             degrees: {
               where: {
                 degree_id: student.degree_id,
@@ -170,6 +183,7 @@ export class ResultsService {
       include: {
         course: {
           include: {
+            exams: { select: { exam_id: true, exam_type: true } },
             degrees: {
               where: {
                 degree_id: student.degree_id,
@@ -181,7 +195,7 @@ export class ResultsService {
     });
 
     // Combine courses from registrations and grade records
-    const coursesMap = new Map<number, any>();
+    const coursesMap = new Map<number, (typeof registrations)[number]['course']>();
     registrations.forEach((r) => {
       if (r.course) {
         coursesMap.set(r.course_id, r.course);
@@ -212,6 +226,25 @@ export class ResultsService {
         sgList.find((sg) => sg.attempt_number === 3 || sg.attempt_type === 'REPEAT_2') || null;
 
       const hasMultipleAttempts = sgList.length > 1;
+      const attemptHistory = new Map(
+        registrations
+          .filter((registration) => registration.course_id === course.course_id)
+          .map((registration) => [
+            registration.attempt_number,
+            {
+              attempt_number: registration.attempt_number,
+              attempt_type: registration.attempt_type,
+              result: null as ReturnType<typeof formatPublishedAttempt>,
+            },
+          ]),
+      );
+      for (const grade of sgList) {
+        attemptHistory.set(grade.attempt_number, {
+          attempt_number: grade.attempt_number,
+          attempt_type: grade.attempt_type,
+          result: formatPublishedAttempt(grade),
+        });
+      }
 
       const courseDegree = course.degrees?.[0];
       const type = courseDegree ? courseDegree.status : 'COMPULSORY';
@@ -219,50 +252,29 @@ export class ResultsService {
       const isPublished = latestGrade ? latestGrade.is_published : false;
       const resultStatus = latestGrade ? latestGrade.result_status : null;
 
-      let maxCaWeight = 40;
-      try {
-        const config = course.marks_config as any;
-        if (config && config.caWeight) {
-          maxCaWeight = Number(config.caWeight);
-        } else if (config && Array.isArray(config.caComponents)) {
-          const sum = config.caComponents.reduce(
-            (acc: number, c: any) => acc + Number(c.weight || 0),
-            0,
-          );
-          if (sum > 0) maxCaWeight = sum;
-        }
-      } catch (e) {
-        // ignore
-      }
-      if ((course as any).ca_weight) {
-        maxCaWeight = Number((course as any).ca_weight);
-      }
-
-      let caObtained = latestGrade ? Number(latestGrade.continuous_assessment_marks || 0) : 0;
-      if (!caObtained && course.marks_config) {
-        try {
-          const cfg =
-            typeof course.marks_config === 'string'
-              ? JSON.parse(course.marks_config)
-              : course.marks_config;
-          if (cfg?.caMarks?.[student.student_id] !== undefined) {
-            const raw = Number(cfg.caMarks[student.student_id]);
-            if (!isNaN(raw)) {
-              caObtained = Math.round(((raw * maxCaWeight) / 100) * 10) / 10;
-            }
-          }
-        } catch {
-          // ignore
-        }
-      }
+      const config = readCourseMarksConfig(course.marks_config);
+      const configuredCaWeight = resolveCaAllocation(config, course.exams).total;
+      const maxCaWeight = isPublished
+        ? configuredCaWeight
+        : (config.publishedCaWeight ?? configuredCaWeight);
+      const legacyCaPercent = Number(config.caMarks?.[student.student_id]);
+      const legacyCaScore = Number.isFinite(legacyCaPercent)
+        ? Math.round(((legacyCaPercent * maxCaWeight) / 100) * 10) / 10
+        : 0;
+      const caObtained =
+        config.publishedCaWeight === undefined
+          ? latestGrade?.continuous_assessment_marks || legacyCaScore
+          : (latestGrade?.continuous_assessment_marks ?? 0);
+      const visibleCaObtained =
+        maxCaWeight > 0 && (course.ca_published || isPublished) ? caObtained : 0;
 
       return {
         grade_id: latestGrade?.grade_id || `reg-${course.course_id}`,
         student_id: student.student_id,
         course_id: course.course_id,
-        continuous_assessment_marks: caObtained,
+        continuous_assessment_marks: visibleCaObtained,
         max_ca_weight: maxCaWeight,
-        formatted_ca: `${Number(caObtained.toFixed(1))} out of ${maxCaWeight}`,
+        formatted_ca: `${Number(visibleCaObtained.toFixed(1))} out of ${maxCaWeight}`,
         total_marks: isPublished && latestGrade ? latestGrade.total_marks : 0,
         grade: isPublished && latestGrade ? latestGrade.grade : 'Pending',
         grade_point: isPublished && latestGrade ? latestGrade.grade_point : 0,
@@ -272,31 +284,13 @@ export class ResultsService {
         is_held: latestGrade ? latestGrade.is_held : false,
         type,
         hasMultipleAttempts,
+        attempt_history: [...attemptHistory.values()].sort(
+          (a, b) => a.attempt_number - b.attempt_number,
+        ),
         attempts: {
-          proper: properGrade
-            ? {
-                grade: properGrade.grade,
-                grade_point: properGrade.grade_point,
-                marks: properGrade.total_marks,
-                is_published: properGrade.is_published,
-              }
-            : null,
-          repeat_1: repeat1Grade
-            ? {
-                grade: repeat1Grade.grade,
-                grade_point: repeat1Grade.grade_point,
-                marks: repeat1Grade.total_marks,
-                is_published: repeat1Grade.is_published,
-              }
-            : null,
-          repeat_2: repeat2Grade
-            ? {
-                grade: repeat2Grade.grade,
-                grade_point: repeat2Grade.grade_point,
-                marks: repeat2Grade.total_marks,
-                is_published: repeat2Grade.is_published,
-              }
-            : null,
+          proper: formatPublishedAttempt(properGrade),
+          repeat_1: formatPublishedAttempt(repeat1Grade),
+          repeat_2: formatPublishedAttempt(repeat2Grade),
         },
         course: {
           course_id: course.course_id,
@@ -352,6 +346,7 @@ export class ResultsService {
 
     for (const g of currentSemesterGrades) {
       if (g.is_violated || g.is_held || g.result_status === 'VIOLATED') continue;
+      if (g.course.is_gpa === false) continue;
       const cred = parseFloat(g.course.credit_value.toString());
       semesterGpProduct += g.grade_point * cred;
       semesterCredits += cred;
@@ -375,6 +370,7 @@ export class ResultsService {
 
     for (const g of allHistoricalGrades) {
       if (g.is_violated || g.is_held || g.result_status === 'VIOLATED') continue;
+      if (g.course.is_gpa === false) continue;
       const cred = parseFloat(g.course.credit_value.toString());
       cumulativeGpProduct += g.grade_point * cred;
       cumulativeCredits += cred;

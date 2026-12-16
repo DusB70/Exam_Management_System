@@ -18,6 +18,7 @@ const CourseFormSchema = z.object({
     .max(10, 'Course code must be 10 characters or less')
     .regex(/^[A-Z0-9-]+$/, 'Course code must only contain uppercase letters, numbers, and hyphens'),
   courseName: z.string().min(1, 'Course name is required'),
+  gpaStatus: z.enum(['GPA', 'Non-GPA']),
   creditValue: z.coerce
     .number()
     .min(0, 'Credit value must be at least 0')
@@ -85,6 +86,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
     resolver: zodResolver(CourseFormSchema),
     defaultValues: {
       creditValue: 3,
+      gpaStatus: 'GPA',
       semester: '1.1',
     },
   });
@@ -106,6 +108,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
         courseCode: course.course_code,
         courseName: course.course_name,
         creditValue: parseFloat(course.credit_value),
+        gpaStatus: course.is_gpa === false ? 'Non-GPA' : 'GPA',
         semester: course.semester,
       });
       setSelectedDepartmentId(course.department_id || '');
@@ -141,6 +144,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
         courseCode: '',
         courseName: '',
         creditValue: 3,
+        gpaStatus: 'GPA',
         semester: '1.1',
       });
       setSelectedDegrees([]);
@@ -242,8 +246,10 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
 
     setIsSubmitting(true);
 
+    const { gpaStatus, ...courseFields } = data;
     const payload = {
-      ...data,
+      ...courseFields,
+      isGpa: gpaStatus === 'GPA',
       departmentId: Number(selectedDepartmentId),
       degrees: effectiveDegrees,
       specializationId:
@@ -332,6 +338,23 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
               )}
             </div>
 
+            <div>
+              <label
+                htmlFor="course-gpa-status"
+                className="block text-xs font-semibold text-muted-foreground mb-1.5"
+              >
+                GPA Status
+              </label>
+              <select
+                id="course-gpa-status"
+                {...register('gpaStatus')}
+                className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm"
+              >
+                <option value="GPA">GPA</option>
+                <option value="Non-GPA">Non-GPA</option>
+              </select>
+            </div>
+
             <div className="md:col-span-2">
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                 Course Name
@@ -418,6 +441,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
 
                       return (
                         <div
+                          data-list-item
                           key={deg.degree_id}
                           className={`p-4 rounded-2xl border transition-all duration-300 space-y-3.5 ${
                             anySpecSelected
@@ -456,6 +480,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
 
                               return (
                                 <div
+                                  data-list-item
                                   key={spec.specialization_id}
                                   className={`flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl border transition-all gap-3 ${
                                     isSpecChecked
@@ -527,6 +552,7 @@ export default function CourseDialog({ open, onClose, course, onSuccess }: Cours
 
                     return (
                       <div
+                        data-list-item
                         key={deg.degree_id}
                         className={`flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl border transition-all duration-300 gap-3 ${
                           isDegreeChecked

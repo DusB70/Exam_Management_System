@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -627,8 +628,7 @@ export default function AcademicStructurePage() {
       {isLoading ? (
         <div className="text-center py-20 text-muted-foreground">
           <span className="inline-flex items-center gap-2">
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-            Loading structure records...
+            <LatticeLoader />
           </span>
         </div>
       ) : activeTab === 'departments' ? (
@@ -641,6 +641,7 @@ export default function AcademicStructurePage() {
           ) : (
             visibleDepartments.map((dept: any) => (
               <div
+                data-list-item
                 key={dept.department_id}
                 className="bg-card/30 border border-border/80 rounded-2xl p-5 backdrop-blur-md flex flex-col justify-between hover:shadow-xl transition-all space-y-4"
               >
@@ -703,6 +704,7 @@ export default function AcademicStructurePage() {
               const stats = getDegreeCreditStats(deg);
               return (
                 <div
+                  data-list-item
                   key={deg.degree_id}
                   className="bg-card/30 border border-border/80 rounded-2xl p-5 backdrop-blur-md flex flex-col justify-between hover:shadow-xl transition-all space-y-4"
                 >
@@ -817,6 +819,7 @@ export default function AcademicStructurePage() {
           ) : (
             visibleSpecializations.map((spec: any) => (
               <div
+                data-list-item
                 key={spec.specialization_id}
                 className="bg-card/30 border border-border/80 rounded-2xl p-5 backdrop-blur-md flex flex-col justify-between hover:shadow-xl transition-all space-y-4"
               >
@@ -1545,7 +1548,7 @@ export default function AcademicStructurePage() {
                 </div>
                 {limitsLoading ? (
                   <div className="text-center py-4 text-xs text-muted-foreground">
-                    Loading limits...
+                    <LatticeLoader />
                   </div>
                 ) : limitsList.length === 0 ? (
                   <div className="text-center py-4 text-xs text-muted-foreground border border-dashed border-border/80 rounded-xl">

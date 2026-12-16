@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -305,6 +306,7 @@ export default function DashboardOverview() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {adminCards.map((card) => (
               <div
+                data-list-item
                 key={card.title}
                 className="bg-card/25 border border-border/80 p-6 rounded-2xl flex items-center justify-between backdrop-blur-sm shadow-lg"
               >
@@ -428,6 +430,7 @@ export default function DashboardOverview() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {staffCards.map((card) => (
               <div
+                data-list-item
                 key={card.title}
                 className="bg-card/25 border border-border/80 p-6 rounded-2xl flex items-center justify-between backdrop-blur-sm shadow-lg animate-fadeIn"
               >
@@ -457,8 +460,7 @@ export default function DashboardOverview() {
 
             {isPendingApprovalsLoading ? (
               <div className="flex items-center justify-center py-6 text-muted-foreground text-sm">
-                <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                Loading pending marksheets...
+                <LatticeLoader />
               </div>
             ) : (
               (() => {
@@ -515,6 +517,7 @@ export default function DashboardOverview() {
 
                           return (
                             <div
+                              data-list-item
                               key={exam.exam_id}
                               className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/30 transition-all duration-300"
                             >
@@ -617,6 +620,7 @@ export default function DashboardOverview() {
               <div className="space-y-3">
                 {rejectedCourses.map((c: any) => (
                   <div
+                    data-list-item
                     key={`rejected-alert-${c.course_id}`}
                     className="p-5 bg-destructive/10 border border-destructive/30 rounded-3xl backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fadeIn"
                   >
@@ -667,8 +671,7 @@ export default function DashboardOverview() {
 
               {isHeadPendingApprovalsLoading ? (
                 <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                  Loading submitted marksheets...
+                  <LatticeLoader />
                 </div>
               ) : headPendingApprovalsData.length === 0 ? (
                 <div className="py-8 text-center text-muted-foreground text-xs border border-dashed border-border/60 rounded-2xl">
@@ -684,6 +687,7 @@ export default function DashboardOverview() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 animate-fadeIn">
                       {visibleHeadCourses.map((course: any) => (
                         <div
+                          data-list-item
                           key={course.course_id}
                           className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/20 transition-all duration-305 group"
                         >
@@ -753,8 +757,7 @@ export default function DashboardOverview() {
 
             {isLecturerCoursesLoading || isProgressMatrixLoading ? (
               <div className="flex items-center justify-center py-10 text-muted-foreground text-sm">
-                <Loader2 className="h-5 w-5 animate-spin text-primary mr-2" />
-                Checking pending exam subjects...
+                <LatticeLoader />
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -796,6 +799,7 @@ export default function DashboardOverview() {
 
                             return (
                               <Link
+                                data-list-item
                                 key={`pending-${course.course_id}`}
                                 href={`/marks?courseId=${course.course_id}`}
                                 className="bg-card/30 border border-primary/30 hover:border-primary p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/40 hover:bg-card/40 transition-all duration-300 group cursor-pointer"
@@ -861,8 +865,7 @@ export default function DashboardOverview() {
 
             {isLecturerCoursesLoading ? (
               <div className="flex items-center justify-center py-20 text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin text-primary mr-2" />
-                Loading assigned courses...
+                <LatticeLoader />
               </div>
             ) : Object.keys(groupedCourses).length === 0 ? (
               <div className="p-20 text-center bg-card/10 border border-border/60 rounded-3xl flex flex-col items-center justify-center">
@@ -877,11 +880,12 @@ export default function DashboardOverview() {
                 {Object.keys(groupedCourses)
                   .sort()
                   .map((batch) => (
-                    <div key={batch} className="space-y-4">
+                    <div data-list-item key={batch} className="space-y-4">
                       {Object.keys(groupedCourses[batch])
                         .sort()
                         .map((semester) => (
                           <div
+                            data-list-item
                             key={semester}
                             className="space-y-3 pl-3.5 border-l border-border/60"
                           >
@@ -905,6 +909,7 @@ export default function DashboardOverview() {
 
                                     return (
                                       <Link
+                                        data-list-item
                                         key={course.course_id}
                                         href={`/students?courseId=${course.course_id}`}
                                         className="bg-card/25 border border-border/80 p-5 rounded-2xl flex flex-col justify-between backdrop-blur-sm shadow-md hover:border-primary/40 hover:bg-card/40 transition-all duration-300 group cursor-pointer"
@@ -991,8 +996,7 @@ export default function DashboardOverview() {
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
                   {isGridLoading ? (
                     <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
-                      Loading student marksheet...
+                      <LatticeLoader />
                     </div>
                   ) : !gridData || !gridData.grades || gridData.grades.length === 0 ? (
                     <div className="py-20 text-center text-muted-foreground text-sm">
@@ -1208,6 +1212,7 @@ export default function DashboardOverview() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {studentCards.map((card) => (
               <div
+                data-list-item
                 key={card.title}
                 className="bg-card/25 border border-border/80 p-6 rounded-2xl flex items-center justify-between backdrop-blur-sm shadow-lg animate-fadeIn"
               >
@@ -1359,6 +1364,7 @@ export default function DashboardOverview() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           {cards.map((card) => (
             <div
+              data-list-item
               key={card.title}
               className="bg-card/25 border border-border/80 p-6 rounded-2xl flex items-center justify-between backdrop-blur-sm shadow-lg"
             >
@@ -1457,6 +1463,7 @@ export default function DashboardOverview() {
             const active = user?.role === item.role;
             return (
               <button
+                data-list-item
                 key={item.role}
                 onClick={() => handleSwitchRole(item.role)}
                 disabled={isSwitching}
@@ -1484,7 +1491,7 @@ export default function DashboardOverview() {
       {isSwitching && (
         <div className="absolute inset-x-0 top-36 bottom-0 z-40 bg-background/60 backdrop-blur-[1.5px] rounded-3xl flex items-center justify-center transition-all duration-300 min-h-[300px]">
           <div className="flex flex-col items-center gap-3 p-8 bg-card/90 border border-border/80 rounded-3xl shadow-2xl backdrop-blur-md">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <LatticeLoader />
             <span className="text-sm font-bold text-foreground">Re-authenticating session...</span>
             <p className="text-xs text-muted-foreground">
               Updating JWT cookies and reloading data structures.

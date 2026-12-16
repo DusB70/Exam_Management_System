@@ -9,8 +9,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { ExamMark, Prisma } from '@prisma/client';
+import { ResultsUpdatesService } from '../results/results-updates.service';
+import { Exam, ExamMark, Prisma } from '@prisma/client';
 import { BulkRecordMarksDto } from './dtos/marks.dto';
+import { readCourseMarksConfig, resolveCaAllocation } from './course-ca-allocation';
 import * as XLSX from 'xlsx';
 
 @Injectable()
@@ -19,6 +21,7 @@ export class MarksService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
+    private readonly resultsUpdates: ResultsUpdatesService,
   ) {}
 
   // Resolve Lecturer from user ID
@@ -1109,113 +1112,118 @@ export class MarksService {
       }
     }
 
-    const existingCourse = await this.prisma.course.findUnique({
-      where: { course_id: courseId },
-      select: { marks_config: true },
-    });
-    let existingConfig: any =
-      existingCourse?.marks_config && typeof existingCourse.marks_config === 'object'
-        ? (existingCourse.marks_config as Record<string, any>)
-        : {};
-    if (typeof existingCourse?.marks_config === 'string') {
-      try {
-        existingConfig = JSON.parse(existingCourse.marks_config);
-      } catch {
-        existingConfig = {};
-      }
-    }
-
-    const newConfig = {
-      ...existingConfig,
-      ...(config || {}),
-    };
-
-    if (
-      config?.firstMarkerSheet === null ||
-      (config?.firstMarkerSheet === undefined && 'firstMarkerSheet' in config)
-    ) {
-      delete newConfig.firstMarkerSheet;
-    }
-
-    if (config?.questions === null || (config?.questions === undefined && 'questions' in config)) {
-      delete newConfig.questions;
-    }
-
-    const isCaOnly = Boolean(
-      newConfig.is_ca_only !== undefined
-        ? newConfig.is_ca_only
-        : newConfig.evaluation_type === 'CA_ONLY',
-    );
-    newConfig.is_ca_only = isCaOnly;
-    newConfig.evaluation_type = isCaOnly ? 'CA_ONLY' : newConfig.evaluation_type || 'CA_AND_FINAL';
-
-    if (isCaOnly) {
-      // If course is CA-only, remove all FINAL exam components from database and config
-      const finalExams = await this.prisma.exam.findMany({
-        where: { course_id: courseId, exam_type: 'FINAL' },
-      });
-      if (finalExams.length > 0) {
-        const finalExamIds = finalExams.map((fe) => fe.exam_id);
-        await this.prisma.exam.deleteMany({
-          where: { exam_id: { in: finalExamIds } },
-        });
-        if (newConfig.weights) {
-          finalExamIds.forEach((id) => {
-            delete newConfig.weights[id];
-            delete newConfig.weights[id.toString()];
+    try {
+      const { updated, affectedStudents } = await this.prisma.$transaction(
+        async (tx) => {
+          const course = await tx.course.findUnique({
+            where: { course_id: courseId },
+            include: { exams: true },
           });
-        }
-        if (newConfig.contributes) {
-          finalExamIds.forEach((id) => {
-            delete newConfig.contributes[id];
-            delete newConfig.contributes[id.toString()];
-          });
-        }
-      }
-    } else {
-      // If switching back to Continuous Assessment & Final Exam and no FINAL exam exists, restore End Semester Examination
-      const finalExams = await this.prisma.exam.findMany({
-        where: { course_id: courseId, exam_type: 'FINAL' },
-      });
-      if (finalExams.length === 0) {
-        const caExams = await this.prisma.exam.findMany({
-          where: { course_id: courseId, exam_type: 'CA' },
-        });
-        const weights = newConfig.weights || {};
-        const contributes = newConfig.contributes || {};
-        let totalCaWeight = 0;
-        caExams.forEach((ce) => {
-          const isContrib =
-            contributes[ce.exam_id] !== undefined ? !!contributes[ce.exam_id] : true;
-          if (isContrib) {
-            totalCaWeight += Number(weights[ce.exam_id] || 0);
+          if (!course) throw new NotFoundException(`Course ${courseId} not found`);
+
+          const existingConfig = readCourseMarksConfig(course.marks_config);
+          const previous = resolveCaAllocation(existingConfig, course.exams);
+          const newConfig = {
+            ...existingConfig,
+            ...config,
+            publishedCaWeight: existingConfig.publishedCaWeight,
+          };
+          if ('firstMarkerSheet' in (config ?? {}) && config.firstMarkerSheet == null) {
+            delete newConfig.firstMarkerSheet;
           }
-        });
-        const remainingFinalWeight = Math.max(0, parseFloat((100 - totalCaWeight).toFixed(1)));
-        const defaultExam = await this.prisma.exam.create({
-          data: {
-            course_id: courseId,
-            exam_type: 'FINAL',
-            exam_title: 'End Semester Examination',
-            total_marks: 100,
-            exam_date: new Date(),
-            start_time: new Date(1970, 0, 1, 9, 0, 0),
-            end_time: new Date(1970, 0, 1, 12, 0, 0),
-          },
-        });
-        if (!newConfig.weights) newConfig.weights = {};
-        if (!newConfig.contributes) newConfig.contributes = {};
-        newConfig.weights[defaultExam.exam_id] = remainingFinalWeight;
-        newConfig.contributes[defaultExam.exam_id] = true;
-      }
-    }
+          if ('questions' in (config ?? {}) && config.questions == null) {
+            delete newConfig.questions;
+          }
 
-    return this.prisma.course.update({
-      where: { course_id: courseId },
-      data: {
-        marks_config: newConfig,
-      },
-    });
+          const isCaOnly = Boolean(newConfig.is_ca_only ?? newConfig.evaluation_type === 'CA_ONLY');
+          newConfig.is_ca_only = isCaOnly;
+          newConfig.evaluation_type = isCaOnly
+            ? 'CA_ONLY'
+            : newConfig.evaluation_type || 'CA_AND_FINAL';
+
+          let exams = course.exams;
+          const finalExams = exams.filter((exam) => exam.exam_type === 'FINAL');
+          if (isCaOnly && finalExams.length > 0) {
+            await tx.exam.deleteMany({
+              where: { exam_id: { in: finalExams.map((exam) => exam.exam_id) } },
+            });
+            for (const exam of finalExams) {
+              delete newConfig.weights?.[exam.exam_id];
+              delete newConfig.contributes?.[exam.exam_id];
+            }
+            exams = exams.filter((exam) => exam.exam_type !== 'FINAL');
+          } else if (!isCaOnly && finalExams.length === 0) {
+            const caWeight = exams.reduce((total, exam) => {
+              if (exam.exam_type !== 'CA' || newConfig.contributes?.[exam.exam_id] === false)
+                return total;
+              return total + (Number(newConfig.weights?.[exam.exam_id]) || 0);
+            }, 0);
+            const finalExam = await tx.exam.create({
+              data: {
+                course_id: courseId,
+                exam_type: 'FINAL',
+                exam_title: 'End Semester Examination',
+                total_marks: 100,
+                exam_date: new Date(),
+                start_time: new Date(1970, 0, 1, 9, 0, 0),
+                end_time: new Date(1970, 0, 1, 12, 0, 0),
+              },
+            });
+            newConfig.weights = {
+              ...newConfig.weights,
+              [finalExam.exam_id]: Math.max(0, Number((100 - caWeight).toFixed(1))),
+            };
+            newConfig.contributes = { ...newConfig.contributes, [finalExam.exam_id]: true };
+            exams = [...exams, finalExam];
+          }
+
+          const allocation = resolveCaAllocation(newConfig, exams);
+          const allocationChanged =
+            allocation.total !== previous.total ||
+            [...new Set([...previous.weights.keys(), ...allocation.weights.keys()])].some(
+              (id) => (previous.weights.get(id) ?? 0) !== (allocation.weights.get(id) ?? 0),
+            );
+          const refreshPublishedCa =
+            course.ca_published &&
+            (allocationChanged ||
+              (existingConfig.publishedCaWeight !== undefined &&
+                existingConfig.publishedCaWeight !== allocation.total));
+          if (
+            (allocationChanged || refreshPublishedCa) &&
+            ['APPROVED', 'PUBLISHED'].includes(course.result_submission_status)
+          ) {
+            throw new BadRequestException(
+              'CA weights cannot be changed after final results are approved.',
+            );
+          }
+          if (refreshPublishedCa) newConfig.publishedCaWeight = allocation.total;
+          if (newConfig.publishedCaWeight === undefined) delete newConfig.publishedCaWeight;
+
+          const updated = await tx.course.update({
+            where: {
+              course_id: courseId,
+              marks_config: { equals: course.marks_config ?? Prisma.AnyNull },
+              result_submission_status: course.result_submission_status,
+            },
+            data: { marks_config: newConfig },
+          });
+          const affectedStudents = refreshPublishedCa
+            ? await this.writeCaMarks(tx, courseId, newConfig, exams, allocation)
+            : undefined;
+          return { updated, affectedStudents };
+        },
+        { timeout: 30000 },
+      );
+      if (affectedStudents) this.resultsUpdates.notifyCaUpdated(affectedStudents);
+      return updated;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new BadRequestException(
+          'The course configuration changed. Reload it and save again.',
+        );
+      }
+      throw error;
+    }
   }
 
   // 3. Create Course Exam (Add assessment)
@@ -1619,7 +1627,7 @@ export class MarksService {
         },
       }),
       this.prisma.studentCourseGrade.updateMany({
-        where: { course_id: courseId },
+        where: { course_id: courseId, is_published: false },
         data: {
           result_status: 'DRAFT',
           is_locked: false,
@@ -1662,6 +1670,8 @@ export class MarksService {
 
     const registrations = await this.prisma.courseRegistration.findMany({
       where: { course_id: courseId },
+      distinct: ['student_id'],
+      orderBy: { attempt_number: 'desc' },
     });
 
     const config: any = course.marks_config || {};
@@ -1794,7 +1804,7 @@ export class MarksService {
 
       if (
         ['REPEAT_1', 'REPEAT_2', 'REPEAT_VIOLATION', 'REPEAT'].includes(attemptType) ||
-        attemptNumber > 1
+        (attemptNumber > 1 && attemptType !== 'MEDICAL')
       ) {
         maxAllowedGrade = 'C';
       }
@@ -1959,7 +1969,7 @@ export class MarksService {
           },
         }),
         this.prisma.studentCourseGrade.updateMany({
-          where: { course_id: courseId },
+          where: { course_id: courseId, result_status: 'PROVISIONAL' },
           data: {
             is_published: true,
             result_status: 'PROVISIONAL',
@@ -2058,136 +2068,114 @@ export class MarksService {
       throw new ForbiddenException('You are not assigned to teach or manage this course.');
     }
 
-    const course = await this.prisma.course.findUnique({
-      where: { course_id: courseId },
-      include: {
-        exams: true,
-        registrations: {
-          include: {
-            student: true,
-          },
-        },
-      },
-    });
+    try {
+      const affectedStudents = await this.prisma.$transaction(
+        async (tx) => {
+          const course = await tx.course.findUnique({
+            where: { course_id: courseId },
+            include: { exams: true },
+          });
+          if (!course) throw new NotFoundException(`Course ${courseId} not found`);
 
-    if (!course) {
-      throw new NotFoundException(`Course ${courseId} not found`);
-    }
-
-    await this.prisma.course.update({
-      where: { course_id: courseId },
-      data: {
-        ca_published: true,
-      },
-    });
-
-    // Calculate & persist CA marks for each registered student
-    const cfg: any =
-      typeof course.marks_config === 'string'
-        ? (() => {
-            try {
-              return JSON.parse(course.marks_config as string);
-            } catch {
-              return {};
-            }
-          })()
-        : course.marks_config || {};
-
-    const weights = cfg.weights || {};
-    const contributes = cfg.contributes || {};
-    const caMarksConfig = cfg.caMarks || {};
-
-    const caExams = course.exams.filter((e) => e.exam_type?.toUpperCase() === 'CA');
-    const caExamIds = caExams.map((e) => e.exam_id);
-    const caExamMarks =
-      caExamIds.length > 0
-        ? await this.prisma.examMark.findMany({
-            where: { exam_id: { in: caExamIds } },
-          })
-        : [];
-
-    const contributingCaExams = caExams.filter((e) =>
-      contributes[e.exam_id] !== undefined ? !!contributes[e.exam_id] : true,
-    );
-
-    const totalCaWeightAllocated =
-      contributingCaExams.reduce((sum, e) => {
-        const w = weights[e.exam_id] !== undefined ? Number(weights[e.exam_id]) : 0;
-        return sum + (isNaN(w) ? 0 : w);
-      }, 0) ||
-      Number(cfg.caWeight) ||
-      Number((course as any).ca_weight) ||
-      40;
-
-    for (const reg of course.registrations) {
-      let caMarksVal: number | null = null;
-      const studentCaMarks = caExamMarks.filter((m) => m.student_id === reg.student_id);
-
-      if (studentCaMarks.length > 0 && contributingCaExams.length > 0) {
-        let weightedScore = 0;
-        let hasMark = false;
-
-        for (const caExam of contributingCaExams) {
-          const markObj = studentCaMarks.find((m) => m.exam_id === caExam.exam_id);
-          const weight =
-            weights[caExam.exam_id] !== undefined
-              ? Number(weights[caExam.exam_id])
-              : contributingCaExams.length > 0
-                ? totalCaWeightAllocated / contributingCaExams.length
-                : 0;
-          const maxMarks = caExam.total_marks || 100;
-
-          if (markObj && markObj.marks_obtained !== null && markObj.marks_obtained !== undefined) {
-            hasMark = true;
-            const score = Number(markObj.marks_obtained);
-            if (maxMarks > 0 && weight > 0) {
-              weightedScore += (score / maxMarks) * weight;
-            }
-          }
-        }
-
-        if (hasMark) {
-          caMarksVal = Math.round(weightedScore * 10) / 10;
-        }
-      } else if (caMarksConfig[reg.student_id] !== undefined) {
-        const rawCa = Number(caMarksConfig[reg.student_id]);
-        if (!isNaN(rawCa)) {
-          caMarksVal = Math.round(((rawCa * totalCaWeightAllocated) / 100) * 10) / 10;
-        }
-      }
-
-      if (caMarksVal !== null) {
-        const attemptNum = reg.attempt_number || 1;
-        const attemptTyp = reg.attempt_type || 'PROPER';
-
-        await this.prisma.studentCourseGrade.upsert({
-          where: {
-            unique_student_course_grade_attempt: {
-              student_id: reg.student_id,
+          const config = readCourseMarksConfig(course.marks_config);
+          const allocation = resolveCaAllocation(config, course.exams);
+          await tx.course.update({
+            where: {
               course_id: courseId,
-              attempt_number: attemptNum,
+              marks_config: { equals: course.marks_config ?? Prisma.AnyNull },
             },
-          },
-          update: {
-            continuous_assessment_marks: caMarksVal,
-          },
-          create: {
-            student_id: reg.student_id,
-            course_id: courseId,
-            attempt_number: attemptNum,
-            attempt_type: attemptTyp,
-            continuous_assessment_marks: caMarksVal,
-            final_exam_marks: 0,
-            total_marks: caMarksVal,
-            grade: 'Pending',
-            grade_point: 0,
-            is_published: false,
-          },
-        });
+            data: {
+              ca_published: true,
+              marks_config: { ...config, publishedCaWeight: allocation.total },
+            },
+          });
+          return this.writeCaMarks(tx, courseId, config, course.exams, allocation);
+        },
+        { timeout: 30000 },
+      );
+      this.resultsUpdates.notifyCaUpdated(affectedStudents);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new BadRequestException(
+          'The course configuration changed. Reload it and publish again.',
+        );
       }
+      throw error;
     }
 
     return { success: true };
+  }
+
+  private async writeCaMarks(
+    tx: Prisma.TransactionClient,
+    courseId: number,
+    config: ReturnType<typeof readCourseMarksConfig>,
+    exams: Exam[],
+    { weights, total }: ReturnType<typeof resolveCaAllocation>,
+  ) {
+    const caExams = exams.filter((exam) => exam.exam_type.toUpperCase() === 'CA');
+    const contributingExams = caExams.filter((exam) => (weights.get(exam.exam_id) ?? 0) > 0);
+    const caExamMarks = await tx.examMark.findMany({
+      where: { exam_id: { in: caExams.map((exam) => exam.exam_id) } },
+    });
+    const marksByStudent = new Map<number, Map<number, number>>();
+    for (const mark of caExamMarks) {
+      const marks = marksByStudent.get(mark.student_id) ?? new Map<number, number>();
+      marks.set(mark.exam_id, mark.marks_obtained);
+      marksByStudent.set(mark.student_id, marks);
+    }
+    const registrations = await tx.courseRegistration.findMany({
+      where: { course_id: courseId },
+      distinct: ['student_id'],
+      orderBy: { attempt_number: 'desc' },
+    });
+
+    for (const reg of registrations) {
+      let caMarksVal: number | null = null;
+      const studentCaMarks = marksByStudent.get(reg.student_id);
+      for (const exam of contributingExams) {
+        const mark = studentCaMarks?.get(exam.exam_id);
+        if (mark != null && exam.total_marks > 0) {
+          const weightedMark = (mark / exam.total_marks) * (weights.get(exam.exam_id) ?? 0);
+          caMarksVal = (caMarksVal ?? 0) + weightedMark;
+        }
+      }
+      const legacyCaPercent = Number(config.caMarks?.[reg.student_id]);
+      if (caMarksVal === null && Number.isFinite(legacyCaPercent)) {
+        caMarksVal = (legacyCaPercent * total) / 100;
+      }
+      if (caMarksVal === null && studentCaMarks?.size) caMarksVal = 0;
+      if (caMarksVal === null) continue;
+
+      caMarksVal = Math.round(caMarksVal * 10) / 10;
+      const attemptNum = reg.attempt_number || 1;
+      const attemptTyp = reg.attempt_type || 'PROPER';
+      await tx.studentCourseGrade.upsert({
+        where: {
+          unique_student_course_grade_attempt: {
+            student_id: reg.student_id,
+            course_id: courseId,
+            attempt_number: attemptNum,
+          },
+        },
+        update: {
+          continuous_assessment_marks: caMarksVal,
+        },
+        create: {
+          student_id: reg.student_id,
+          course_id: courseId,
+          attempt_number: attemptNum,
+          attempt_type: attemptTyp,
+          continuous_assessment_marks: caMarksVal,
+          final_exam_marks: 0,
+          total_marks: caMarksVal,
+          grade: 'Pending',
+          grade_point: 0,
+          is_published: false,
+        },
+      });
+    }
+    return registrations.map((registration) => registration.student_id);
   }
 
   // =========================================================================
@@ -2379,7 +2367,7 @@ export class MarksService {
         },
       }),
       this.prisma.studentCourseGrade.updateMany({
-        where: { course_id: courseId },
+        where: { course_id: courseId, result_status: 'FINAL' },
         data: {
           is_published: true,
           result_status: 'FINAL',

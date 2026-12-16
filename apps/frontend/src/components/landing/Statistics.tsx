@@ -52,6 +52,7 @@ export default function Statistics() {
 
             return (
               <div
+                data-list-item
                 key={stat.label}
                 className="group rounded-3xl border border-slate-200 bg-slate-50/80 p-8 text-center shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-2 hover:border-[#980000]/40 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:hover:border-red-500/40 dark:hover:bg-white/10 dark:hover:shadow-2xl dark:hover:shadow-red-500/10"
               >

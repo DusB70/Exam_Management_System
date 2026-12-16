@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -524,8 +525,7 @@ function StaffRegistrationView() {
                     <tr>
                       <td colSpan={9} className="text-center py-20 text-muted-foreground">
                         <span className="inline-flex items-center gap-2">
-                          <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-                          Loading registration windows...
+                          <LatticeLoader />
                         </span>
                       </td>
                     </tr>
@@ -926,8 +926,7 @@ function StaffRegistrationView() {
                     <tr>
                       <td colSpan={8} className="text-center py-20 text-muted-foreground">
                         <span className="inline-flex items-center gap-2">
-                          <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
-                          Loading enrollment details...
+                          <LatticeLoader />
                         </span>
                       </td>
                     </tr>
@@ -1256,9 +1255,15 @@ function StudentRegistrationView() {
 
   const sortedMyRegistrations = React.useMemo(() => {
     return [...myRegistrations].sort((a: any, b: any) => {
+      const semesterOrder = (a.course.semester || 'Unassigned').localeCompare(
+        b.course.semester || 'Unassigned',
+        undefined,
+        { numeric: true },
+      );
+      if (semesterOrder) return semesterOrder;
       if (a.is_compulsory && !b.is_compulsory) return -1;
       if (!a.is_compulsory && b.is_compulsory) return 1;
-      return 0;
+      return a.course.course_code.localeCompare(b.course.course_code, undefined, { numeric: true });
     });
   }, [myRegistrations]);
 
@@ -1322,10 +1327,7 @@ function StudentRegistrationView() {
   if (isGlobalLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground font-medium">
-          Loading Course Registration portal...
-        </p>
+        <LatticeLoader />
       </div>
     );
   }
@@ -1586,9 +1588,7 @@ function StudentRegistrationView() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">My Registered Courses</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Modules currently confirmed on your academic record for this semester.
-            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">Courses on your academic record.</p>
           </div>
           <div className="flex items-center gap-2">
             {isRegistrationWindowOpen && (
@@ -1607,7 +1607,7 @@ function StudentRegistrationView() {
             <BookOpen className="h-8 w-8 text-muted-foreground/45 mb-2" />
             <p className="text-sm font-semibold text-muted-foreground">No course registrations</p>
             <p className="text-xs text-muted-foreground/75 mt-0.5">
-              You are not enrolled in any courses for this semester yet.
+              No courses have been registered yet.
             </p>
           </div>
         ) : (
@@ -1641,96 +1641,109 @@ function StudentRegistrationView() {
                 <tbody className="divide-y divide-border/60 text-xs font-medium">
                   {visibleMyRegistrations.map((reg: any, idx: number) => {
                     const isComp = Boolean(reg.is_compulsory);
+                    const semester = reg.course.semester;
+                    const previous = visibleMyRegistrations[idx - 1];
                     return (
-                      <tr
-                        key={reg.registration_id}
-                        className={`hover:bg-secondary/15 transition-colors ${
-                          regSelection.isSelected(reg.registration_id) ? 'bg-primary/5' : ''
-                        }`}
-                      >
-                        {isRegistrationWindowOpen && (
-                          <td className="px-3.5 py-3 text-center">
-                            {isComp ? (
-                              <div
-                                className="h-4 w-4 mx-auto flex items-center justify-center text-amber-400"
-                                title="Compulsory course"
-                              >
-                                <Lock className="h-3.5 w-3.5" />
-                              </div>
-                            ) : (
-                              <input
-                                type="checkbox"
-                                checked={regSelection.isSelected(reg.registration_id)}
-                                disabled={isBulkDropping}
-                                onChange={() => regSelection.toggle(reg.registration_id)}
-                                aria-label={`Select ${reg.course.course_code}`}
-                                className="h-3.5 w-3.5 rounded border-border/80 accent-primary cursor-pointer disabled:opacity-50"
-                              />
-                            )}
-                          </td>
+                      <React.Fragment key={reg.registration_id}>
+                        {(!previous || previous.course.semester !== semester) && (
+                          <tr className="border-y border-border/70 bg-secondary/25">
+                            <th
+                              colSpan={isRegistrationWindowOpen ? 8 : 6}
+                              className="px-4 py-2.5 text-xs font-semibold text-foreground"
+                            >
+                              {semester ? `Semester ${semester}` : 'Semester unassigned'}
+                            </th>
+                          </tr>
                         )}
-                        <td className="px-3 py-3 text-center font-mono text-muted-foreground font-bold text-xs">
-                          {idx + 1}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="text-[10px] font-bold font-mono px-2 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded-md uppercase">
-                            {reg.course.course_code}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-bold text-foreground">
-                          {reg.course.course_name}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-semibold text-foreground">
-                          {parseFloat(reg.course.credit_value).toFixed(1)}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {isComp ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/25 inline-flex items-center gap-1">
-                              <Lock className="h-3 w-3" />
-                              Compulsory
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/25 inline-flex items-center">
-                              Optional
-                            </span>
+                        <tr
+                          className={`hover:bg-secondary/15 transition-colors ${
+                            regSelection.isSelected(reg.registration_id) ? 'bg-primary/5' : ''
+                          }`}
+                        >
+                          {isRegistrationWindowOpen && (
+                            <td className="px-3.5 py-3 text-center">
+                              {isComp ? (
+                                <div
+                                  className="h-4 w-4 mx-auto flex items-center justify-center text-amber-400"
+                                  title="Compulsory course"
+                                >
+                                  <Lock className="h-3.5 w-3.5" />
+                                </div>
+                              ) : (
+                                <input
+                                  type="checkbox"
+                                  checked={regSelection.isSelected(reg.registration_id)}
+                                  disabled={isBulkDropping}
+                                  onChange={() => regSelection.toggle(reg.registration_id)}
+                                  aria-label={`Select ${reg.course.course_code}`}
+                                  className="h-3.5 w-3.5 rounded border-border/80 accent-primary cursor-pointer disabled:opacity-50"
+                                />
+                              )}
+                            </td>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {reg.course.lecturers?.length > 0
-                            ? reg.course.lecturers
-                                .map((l: any) => l.lecturer?.user?.full_name)
-                                .join(', ')
-                            : 'TBD'}
-                        </td>
-                        {isRegistrationWindowOpen && (
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-center font-mono text-muted-foreground font-bold text-xs">
+                            {idx + 1}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span className="text-[10px] font-bold font-mono px-2 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded-md uppercase">
+                              {reg.course.course_code}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 font-bold text-foreground">
+                            {reg.course.course_name}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-semibold text-foreground">
+                            {parseFloat(reg.course.credit_value).toFixed(1)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
                             {isComp ? (
-                              <span
-                                className="px-2.5 py-1 text-[10px] font-semibold text-muted-foreground bg-secondary/30 rounded-lg inline-flex items-center gap-1 cursor-default select-none border border-border/40"
-                                title="Compulsory courses cannot be dropped"
-                              >
-                                <Lock className="h-3 w-3 text-amber-400" />
-                                Required
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/25 inline-flex items-center gap-1">
+                                <Lock className="h-3 w-3" />
+                                Compulsory
                               </span>
                             ) : (
-                              <button
-                                onClick={() =>
-                                  handleDrop(
-                                    reg.registration_id,
-                                    reg.course.course_code,
-                                    reg.is_compulsory,
-                                  )
-                                }
-                                disabled={dropMutation.isPending}
-                                className="p-1.5 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 cursor-pointer"
-                                title="Drop course"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/25 inline-flex items-center">
+                                Optional
+                              </span>
                             )}
                           </td>
-                        )}
-                      </tr>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {reg.course.lecturers?.length > 0
+                              ? reg.course.lecturers
+                                  .map((l: any) => l.lecturer?.user?.full_name)
+                                  .join(', ')
+                              : 'TBD'}
+                          </td>
+                          {isRegistrationWindowOpen && (
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              {isComp ? (
+                                <span
+                                  className="px-2.5 py-1 text-[10px] font-semibold text-muted-foreground bg-secondary/30 rounded-lg inline-flex items-center gap-1 cursor-default select-none border border-border/40"
+                                  title="Compulsory courses cannot be dropped"
+                                >
+                                  <Lock className="h-3 w-3 text-amber-400" />
+                                  Required
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() =>
+                                    handleDrop(
+                                      reg.registration_id,
+                                      reg.course.course_code,
+                                      reg.is_compulsory,
+                                    )
+                                  }
+                                  disabled={dropMutation.isPending}
+                                  className="p-1.5 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 cursor-pointer"
+                                  title="Drop course"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

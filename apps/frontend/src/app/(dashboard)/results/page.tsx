@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import LatticeLoader from '@/components/ui/lattice-loader';
+import React, { useEffect, useState, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
 import { useAuthStore } from '../../../store/authStore';
 import { useToast } from '../../../hooks/use-toast';
@@ -9,7 +10,6 @@ import {
   AlertTriangle,
   Loader2,
   FileSpreadsheet,
-  Download,
   Activity,
   X,
   Search,
@@ -22,6 +22,7 @@ import { UserRole } from '@ems/shared';
 export default function ResultsAndImportsPage() {
   const { user } = useAuthStore();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const role = user?.role;
   const isStudent = role === UserRole.STUDENT;
 
@@ -53,13 +54,45 @@ export default function ResultsAndImportsPage() {
 
   // 1. Fetch student report card details
   const { data: reportCard, isLoading: isReportLoading } = useQuery({
-    queryKey: ['my-report'],
+    queryKey: ['my-report', user?.id],
     queryFn: async () => {
       const response = await apiClient.get('/results/my-report');
       return response.data?.data;
     },
     enabled: isStudent,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
+
+  useEffect(() => {
+    if (!isStudent || typeof EventSource === 'undefined') return;
+
+    const url = apiClient.getUri({ url: '/results/my-report/events' });
+    const refreshReport = () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-report'] });
+    };
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    function connect() {
+      const events = new EventSource(url, { withCredentials: true });
+      events.onopen = refreshReport;
+      events.addEventListener('ca-updated', refreshReport);
+      events.onerror = () => {
+        if (events.readyState === EventSource.CLOSED) {
+          retry = setTimeout(() => {
+            connection = connect();
+          }, 15_000);
+        }
+      };
+      return events;
+    }
+
+    let connection = connect();
+    return () => {
+      clearTimeout(retry);
+      connection.close();
+    };
+  }, [isStudent, queryClient, user?.id]);
 
   // 2. Fetch student course publishing progress
   const { data: myProgress = [] } = useQuery({
@@ -406,8 +439,7 @@ export default function ResultsAndImportsPage() {
       {/* Semester Results Cards (Ordered 1.1 to 4.2) */}
       {isReportLoading ? (
         <div className="p-16 text-center text-muted-foreground flex flex-col items-center justify-center gap-3 bg-card/25 border border-border/80 rounded-3xl">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm font-medium">Loading academic records...</p>
+          <LatticeLoader />
         </div>
       ) : studentSemesters.length === 0 ? (
         <div className="p-12 text-center text-muted-foreground bg-card/25 border border-border/80 rounded-3xl flex flex-col items-center justify-center">
@@ -441,162 +473,213 @@ export default function ResultsAndImportsPage() {
                 return null;
               }
 
-            const semGpa = getSemesterGpa(sem, rawSemGrades);
+              const semGpa = getSemesterGpa(sem, rawSemGrades);
 
-            return (
-              <div
-                key={sem}
-                className="bg-card/25 border border-border/80 rounded-3xl shadow-xl overflow-hidden backdrop-blur-md space-y-0"
-              >
-                {/* Semester Card Header */}
-                <div className="p-5 border-b border-border/80 bg-secondary/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="text-base font-bold text-foreground">Semester {sem}</h3>
-                      <span className="px-2 py-0.5 bg-secondary border border-border/60 rounded-md text-[10px] font-mono font-semibold text-muted-foreground">
-                        {rawSemGrades.length} Modules
-                      </span>
+              return (
+                <div
+                  data-list-item
+                  key={sem}
+                  className="bg-card/25 border border-border/80 rounded-3xl shadow-xl overflow-hidden backdrop-blur-md space-y-0"
+                >
+                  {/* Semester Card Header */}
+                  <div className="p-5 border-b border-border/80 bg-secondary/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <h3 className="text-base font-bold text-foreground">Semester {sem}</h3>
+                        <span className="px-2 py-0.5 bg-secondary border border-border/60 rounded-md text-[10px] font-mono font-semibold text-muted-foreground">
+                          {rawSemGrades.length} Modules
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Top Right: Semester GPA */}
+                    <div>
+                      {semGpa ? (
+                        <div className="flex items-center gap-2 bg-primary/10 border border-primary/25 px-3 py-1.5 rounded-xl">
+                          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            SGPA:
+                          </span>
+                          <span className="font-mono text-sm font-extrabold text-primary">
+                            {semGpa}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 bg-secondary/30 border border-border/60 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground">
+                          <span>SGPA: Results Pending</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Top Right: Semester GPA */}
-                  <div>
-                    {semGpa ? (
-                      <div className="flex items-center gap-2 bg-primary/10 border border-primary/25 px-3 py-1.5 rounded-xl">
-                        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                          SGPA:
-                        </span>
-                        <span className="font-mono text-sm font-extrabold text-primary">
-                          {semGpa}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5 bg-secondary/30 border border-border/60 px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground">
-                        <span>SGPA: Results Pending</span>
-                      </div>
-                    )}
+                  {/* Semester Courses Table */}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-border/80 text-[11px] font-bold text-muted-foreground uppercase tracking-wider bg-secondary/10">
+                          <th className="px-3.5 py-3 w-10 text-center">#</th>
+                          <th className="px-4 py-3 whitespace-nowrap">Course Code</th>
+                          <th className="px-4 py-3">Module Name</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-center">Credits</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-center">Status</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-center">CA Marks</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-center">Final Grade</th>
+                          <th className="px-4 py-3 whitespace-nowrap text-right">
+                            Publishing Progress
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60 text-xs font-medium">
+                        {semGrades.map((grade: any, idx: number) => {
+                          const prog = myProgress.find(
+                            (p: any) => p.course_id === grade.course?.course_id,
+                          );
+
+                          const isCaPublished = Boolean(
+                            grade.course?.ca_published || grade.is_published,
+                          );
+                          const caObtained = Number(grade.continuous_assessment_marks ?? 0);
+                          const caWeight = grade.max_ca_weight ?? 40;
+                          const formattedScore =
+                            caObtained % 1 === 0 ? caObtained : Number(caObtained.toFixed(1));
+
+                          const isComp = grade.type === 'COMPULSORY';
+                          const attempts: Array<{
+                            attempt_number: number;
+                            result: { grade: string } | null;
+                          }> = grade.attempt_history ?? [];
+
+                          return (
+                            <tr
+                              key={grade.grade_id}
+                              className="hover:bg-secondary/15 transition-colors"
+                            >
+                              <td className="px-3.5 py-3 text-center font-mono text-muted-foreground font-bold text-xs">
+                                {idx + 1}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span className="text-[10px] font-bold font-mono px-2 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded-md uppercase">
+                                  {grade.course?.course_code}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 font-bold text-foreground">
+                                {grade.course?.course_name}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-semibold text-foreground">
+                                {parseFloat(grade.course?.credit_value)}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-center">
+                                {isComp ? (
+                                  <span
+                                    className="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/25"
+                                    title="Compulsory"
+                                  >
+                                    C
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="px-2 py-0.5 rounded text-[10px] font-bold border bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/25"
+                                    title="Optional"
+                                  >
+                                    O
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-bold">
+                                {isCaPublished && caWeight > 0 ? (
+                                  <span className="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    {formattedScore}/{caWeight}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-1 text-xs text-muted-foreground font-medium italic">
+                                    {caWeight > 0 ? 'Pending' : '—'}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-center">
+                                {grade.is_violated ? (
+                                  <span className="px-2.5 py-1 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-extrabold text-xs">
+                                    VIOLATED (Held)
+                                  </span>
+                                ) : grade.is_published ? (
+                                  <span className="px-2.5 py-1 bg-primary/10 text-primary border border-primary/20 rounded-xl font-extrabold text-xs">
+                                    {grade.grade}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground italic font-medium">
+                                    Processing
+                                  </span>
+                                )}
+                                {attempts.length > 1 && (
+                                  <details className="mt-2 text-left text-xs">
+                                    <summary className="cursor-pointer whitespace-nowrap font-semibold text-primary">
+                                      Attempt history
+                                    </summary>
+                                    <div className="mt-2 overflow-hidden rounded-lg border border-border/70">
+                                      <table
+                                        className="w-full whitespace-nowrap text-left"
+                                        aria-label={`Attempts for ${grade.course.course_name}`}
+                                      >
+                                        <thead className="bg-secondary/40 text-muted-foreground">
+                                          <tr>
+                                            <th scope="col" className="px-2 py-1.5 font-medium">
+                                              Attempt
+                                            </th>
+                                            <th scope="col" className="px-2 py-1.5 font-medium">
+                                              Sitting
+                                            </th>
+                                            <th
+                                              scope="col"
+                                              className="px-2 py-1.5 text-right font-medium"
+                                            >
+                                              Result
+                                            </th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-border/60">
+                                          {attempts.map(({ attempt_number, result }) => (
+                                            <tr key={attempt_number}>
+                                              <td className="px-2 py-1.5 tabular-nums text-muted-foreground">
+                                                {attempt_number}
+                                              </td>
+                                              <td className="px-2 py-1.5">
+                                                {['Proper attempt', 'Repeat 1', 'Repeat 2'][
+                                                  attempt_number - 1
+                                                ] ?? 'Grace chance'}
+                                              </td>
+                                              <td className="px-2 py-1.5 text-right font-semibold">
+                                                {result?.grade ?? 'Pending'}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </details>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-right">
+                                <button
+                                  onClick={() =>
+                                    setSelectedProgressCourse({
+                                      ...grade,
+                                      progress: prog,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 font-bold text-xs rounded-xl border border-border/60 transition cursor-pointer"
+                                >
+                                  <Activity className="h-3.5 w-3.5 text-primary" />
+                                  View Progress
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
-
-                {/* Semester Courses Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-border/80 text-[11px] font-bold text-muted-foreground uppercase tracking-wider bg-secondary/10">
-                        <th className="px-3.5 py-3 w-10 text-center">#</th>
-                        <th className="px-4 py-3 whitespace-nowrap">Course Code</th>
-                        <th className="px-4 py-3">Module Name</th>
-                        <th className="px-4 py-3 whitespace-nowrap text-center">Credits</th>
-                        <th className="px-4 py-3 whitespace-nowrap text-center">Status</th>
-                        <th className="px-4 py-3 whitespace-nowrap text-center">CA Marks</th>
-                        <th className="px-4 py-3 whitespace-nowrap text-center">Final Grade</th>
-                        <th className="px-4 py-3 whitespace-nowrap text-right">
-                          Publishing Progress
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60 text-xs font-medium">
-                      {semGrades.map((grade: any, idx: number) => {
-                        const prog = myProgress.find(
-                          (p: any) => p.course_id === grade.course?.course_id,
-                        );
-
-                        const isCaPublished = Boolean(grade.course?.ca_published);
-                        const caObtained = Number(grade.continuous_assessment_marks ?? 0);
-                        const caWeight = grade.max_ca_weight || 40;
-                        const formattedScore =
-                          caObtained % 1 === 0 ? caObtained : Number(caObtained.toFixed(1));
-                        const displayCa = isCaPublished
-                          ? `${formattedScore}/${caWeight}`
-                          : 'Pending';
-
-                        const isComp = grade.type === 'COMPULSORY';
-
-                        return (
-                          <tr
-                            key={grade.grade_id}
-                            className="hover:bg-secondary/15 transition-colors"
-                          >
-                            <td className="px-3.5 py-3 text-center font-mono text-muted-foreground font-bold text-xs">
-                              {idx + 1}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-[10px] font-bold font-mono px-2 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded-md uppercase">
-                                {grade.course?.course_code}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 font-bold text-foreground">
-                              {grade.course?.course_name}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-semibold text-foreground">
-                              {parseFloat(grade.course?.credit_value)}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-center">
-                              {isComp ? (
-                                <span
-                                  className="px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/25"
-                                  title="Compulsory"
-                                >
-                                  C
-                                </span>
-                              ) : (
-                                <span
-                                  className="px-2 py-0.5 rounded text-[10px] font-bold border bg-blue-500/10 text-blue-500 dark:text-blue-400 border-blue-500/25"
-                                  title="Optional"
-                                >
-                                  O
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-center font-mono font-bold">
-                              {isCaPublished ? (
-                                <span className="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                  {displayCa}
-                                </span>
-                              ) : (
-                                <span className="px-2 py-1 text-xs text-muted-foreground font-medium italic">
-                                  Pending
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-center">
-                              {grade.is_violated ? (
-                                <span className="px-2.5 py-1 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-extrabold text-xs">
-                                  VIOLATED (Held)
-                                </span>
-                              ) : grade.is_published ? (
-                                <span className="px-2.5 py-1 bg-primary/10 text-primary border border-primary/20 rounded-xl font-extrabold text-xs">
-                                  {grade.grade}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-muted-foreground italic font-medium">
-                                  Processing
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-right">
-                              <button
-                                onClick={() =>
-                                  setSelectedProgressCourse({
-                                    ...grade,
-                                    progress: prog,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 font-bold text-xs rounded-xl border border-border/60 transition cursor-pointer"
-                              >
-                                <Activity className="h-3.5 w-3.5 text-primary" />
-                                View Progress
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
       )}
 

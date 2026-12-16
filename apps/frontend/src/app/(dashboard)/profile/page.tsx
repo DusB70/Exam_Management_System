@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -190,8 +191,7 @@ export default function ProfilePage() {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
-        <p className="text-sm text-muted-foreground">Loading profile data...</p>
+        <LatticeLoader />
       </div>
     );
   }
@@ -393,7 +393,6 @@ export default function ProfilePage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Phone className="h-4 w-4 text-primary" />
                     Contact Phone Number
                   </span>
                   <p className="text-[11px] text-muted-foreground mt-0.5">

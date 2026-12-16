@@ -241,6 +241,7 @@ export default function SpreadsheetInspectorModal({
                               <div className="space-y-1">
                                 {row.errors.map((errStr: string, idx: number) => (
                                   <div
+                                    data-list-item
                                     key={idx}
                                     className="text-destructive font-bold text-[11px] flex items-start gap-1.5"
                                   >

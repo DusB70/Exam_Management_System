@@ -1,26 +1,21 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
 import {
   Users,
-  BookOpen,
   GraduationCap,
   Award,
   BarChart3,
-  PieChart as PieIcon,
-  Loader2,
   Search,
   Filter,
   RefreshCw,
   Calendar,
   CheckCircle2,
-  AlertTriangle,
   Download,
   History,
-  Layers,
-  ArrowUpRight,
   TrendingUp,
 } from 'lucide-react';
 import {
@@ -76,9 +71,7 @@ export default function ReportsPage() {
     if (analytics?.courses && analytics.courses.length > 0) {
       if (
         !selectedCourseIdForGradeView ||
-        !analytics.courses.some(
-          (c: any) => c.courseId.toString() === selectedCourseIdForGradeView,
-        )
+        !analytics.courses.some((c: any) => c.courseId.toString() === selectedCourseIdForGradeView)
       ) {
         setSelectedCourseIdForGradeView(analytics.courses[0].courseId.toString());
       }
@@ -101,9 +94,8 @@ export default function ReportsPage() {
   const inspectedCourse = useMemo(() => {
     if (!analytics?.courses || !selectedCourseIdForGradeView) return null;
     return (
-      analytics.courses.find(
-        (c: any) => c.courseId.toString() === selectedCourseIdForGradeView,
-      ) || analytics.courses[0]
+      analytics.courses.find((c: any) => c.courseId.toString() === selectedCourseIdForGradeView) ||
+      analytics.courses[0]
     );
   }, [analytics?.courses, selectedCourseIdForGradeView]);
 
@@ -183,7 +175,7 @@ export default function ReportsPage() {
   if (!mounted) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <LatticeLoader />
       </div>
     );
   }
@@ -328,7 +320,7 @@ export default function ReportsPage() {
             </div>
           </div>
           {isAnalyticsLoading ? (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <LatticeLoader />
           ) : (
             <div>
               <p className="text-2xl font-black text-foreground font-mono">
@@ -352,14 +344,15 @@ export default function ReportsPage() {
             </div>
           </div>
           {isAnalyticsLoading ? (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <LatticeLoader />
           ) : (
             <div>
               <p className="text-2xl font-black text-foreground font-mono">
                 {analytics?.totalStudentsEnrolledActiveYear ?? 0}
               </p>
               <p className="text-[11px] text-emerald-400 font-semibold mt-0.5 flex items-center gap-1">
-                Active AY {analytics?.activeAcademicYear} (Sem {analytics?.activeSemesters?.join(', ') || 'N/A'})
+                Active AY {analytics?.activeAcademicYear} (Sem{' '}
+                {analytics?.activeSemesters?.join(', ') || 'N/A'})
               </p>
             </div>
           )}
@@ -376,7 +369,7 @@ export default function ReportsPage() {
             </div>
           </div>
           {isAnalyticsLoading ? (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <LatticeLoader />
           ) : (
             <div>
               <p className="text-2xl font-black text-foreground font-mono">
@@ -400,15 +393,13 @@ export default function ReportsPage() {
             </div>
           </div>
           {isAnalyticsLoading ? (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <LatticeLoader />
           ) : (
             <div>
               <p className="text-2xl font-black text-foreground font-mono">
                 {analytics?.overallFinalAvg ? `${analytics.overallFinalAvg}%` : '0.0%'}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Final examination average
-              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Final examination average</p>
             </div>
           )}
         </div>
@@ -424,14 +415,15 @@ export default function ReportsPage() {
             </div>
           </div>
           {isAnalyticsLoading ? (
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <LatticeLoader />
           ) : (
             <div>
               <p className="text-2xl font-black text-foreground font-mono">
                 {analytics?.overallPassRate ? `${analytics.overallPassRate}%` : '0.0%'}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Combined avg: {analytics?.overallCombinedAvg ? `${analytics.overallCombinedAvg}%` : '0%'}
+                Combined avg:{' '}
+                {analytics?.overallCombinedAvg ? `${analytics.overallCombinedAvg}%` : '0%'}
               </p>
             </div>
           )}
@@ -447,7 +439,8 @@ export default function ReportsPage() {
               Student Enrollment Over The Years (Per Year &amp; Batch)
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Unique student cohort enrollment across previous academic years and batches taught by you.
+              Unique student cohort enrollment across previous academic years and batches taught by
+              you.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -460,7 +453,7 @@ export default function ReportsPage() {
         <div className="h-64 w-full">
           {isAnalyticsLoading ? (
             <div className="flex h-full items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <LatticeLoader />
             </div>
           ) : analytics?.totalStudentsEnrolledPerYear &&
             analytics.totalStudentsEnrolledPerYear.length > 0 ? (
@@ -469,7 +462,12 @@ export default function ReportsPage() {
                 data={analytics.totalStudentsEnrolledPerYear}
                 margin={{ top: 10, right: 15, left: -20, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#334155" opacity={0.4} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="#334155"
+                  opacity={0.4}
+                />
                 <XAxis
                   dataKey="year"
                   stroke="#94a3b8"
@@ -513,7 +511,8 @@ export default function ReportsPage() {
               Taught Courses &amp; Evaluation Performance
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Review current and past taught subjects, average CA &amp; Final Exam marks, and pass rates.
+              Review current and past taught subjects, average CA &amp; Final Exam marks, and pass
+              rates.
             </p>
           </div>
 
@@ -557,7 +556,7 @@ export default function ReportsPage() {
         <div className="overflow-x-auto">
           {isAnalyticsLoading ? (
             <div className="py-12 flex justify-center items-center">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <LatticeLoader />
             </div>
           ) : displayedCourses.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">
@@ -637,8 +636,8 @@ export default function ReportsPage() {
                             c.passRate >= 70
                               ? 'text-emerald-400'
                               : c.passRate >= 50
-                              ? 'text-amber-400'
-                              : 'text-destructive'
+                                ? 'text-amber-400'
+                                : 'text-destructive'
                           }
                         >
                           {c.passRate}%
@@ -684,8 +683,9 @@ export default function ReportsPage() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Semester {inspectedCourse.semester} | Credit: {inspectedCourse.creditValue} | Enrolled:{' '}
-                {inspectedCourse.enrolledCount} students | Graded: {inspectedCourse.gradedCount} students
+                Semester {inspectedCourse.semester} | Credit: {inspectedCourse.creditValue} |
+                Enrolled: {inspectedCourse.enrolledCount} students | Graded:{' '}
+                {inspectedCourse.gradedCount} students
               </p>
             </div>
 
@@ -726,7 +726,8 @@ export default function ReportsPage() {
               </div>
 
               <div className="h-72 w-full">
-                {inspectedCourse.gradeDistribution && inspectedCourse.gradeDistribution.length > 0 ? (
+                {inspectedCourse.gradeDistribution &&
+                inspectedCourse.gradeDistribution.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={inspectedCourse.gradeDistribution}
@@ -797,7 +798,9 @@ export default function ReportsPage() {
                 <div>
                   <div className="flex justify-between text-xs font-semibold mb-1">
                     <span className="text-amber-400">Final Semester Exam (SA)</span>
-                    <span className="font-mono text-amber-400">{inspectedCourse.avgFinalExamMarks}%</span>
+                    <span className="font-mono text-amber-400">
+                      {inspectedCourse.avgFinalExamMarks}%
+                    </span>
                   </div>
                   <div className="w-full h-2 bg-secondary/50 rounded-full overflow-hidden">
                     <div

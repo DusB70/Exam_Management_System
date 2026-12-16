@@ -1,4 +1,10 @@
-import { Injectable, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
@@ -23,7 +29,8 @@ export class AuthService {
     let user;
     try {
       user = await this.usersService.findByEmail(email);
-    } catch {
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
       throw new UnauthorizedException('Invalid email or password');
     }
 

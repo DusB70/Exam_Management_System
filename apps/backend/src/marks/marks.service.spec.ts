@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { MarksService } from './marks.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ResultsUpdatesService } from '../results/results-updates.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 describe('MarksService', () => {
@@ -16,6 +18,7 @@ describe('MarksService', () => {
     course: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
     },
     student: {
       findMany: jest.fn(),
@@ -33,8 +36,8 @@ describe('MarksService', () => {
       updateMany: jest.fn(),
       upsert: jest.fn(),
     },
-    courseLecturer: {
-      findUnique: jest.fn(),
+    coursePublishingProgress: {
+      upsert: jest.fn(),
     },
     courseRegistration: {
       findMany: jest.fn(),
@@ -55,6 +58,8 @@ describe('MarksService', () => {
         MarksService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: AuditService, useValue: mockAuditService },
+        { provide: NotificationsService, useValue: {} },
+        { provide: ResultsUpdatesService, useValue: { notifyCaUpdated: jest.fn() } },
       ],
     }).compile();
 
@@ -79,11 +84,12 @@ describe('MarksService', () => {
     it('should throw BadRequestException if lecturer is not assigned to the course', async () => {
       mockPrismaService.exam.findUnique.mockResolvedValue({ exam_id: 1, course_id: 10 });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue(null); // Not assigned
+      mockPrismaService.course.findUnique.mockResolvedValue({ lecturers: [] });
 
       await expect(
         service.recordMarksBulk(1, { marks: [{ studentId: 5, marksObtained: 20 }] }, 99, true),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('You are not authorized to grade this course.');
+      expect(prisma.examMark.upsert).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException if marks exceed exam max points', async () => {
@@ -93,16 +99,15 @@ describe('MarksService', () => {
         total_marks: 30, // Max marks is 30
       });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue({
-        lecturer_id: 2,
-        course_id: 10,
+      mockPrismaService.course.findUnique.mockResolvedValue({
+        lecturers: [{ lecturer_id: 2 }],
       });
       mockPrismaService.examMark.findFirst.mockResolvedValue(null);
 
       // Student scored 35 out of 30
       await expect(
         service.recordMarksBulk(1, { marks: [{ studentId: 5, marksObtained: 35 }] }, 99, true),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('Marks obtained (35) cannot exceed exam total marks (30)');
     });
 
     it('should throw BadRequestException if marksheet is locked', async () => {
@@ -112,9 +117,8 @@ describe('MarksService', () => {
         total_marks: 30,
       });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue({
-        lecturer_id: 2,
-        course_id: 10,
+      mockPrismaService.course.findUnique.mockResolvedValue({
+        lecturers: [{ lecturer_id: 2 }],
       });
 
       // Marksheet already submitted
@@ -122,7 +126,7 @@ describe('MarksService', () => {
 
       await expect(
         service.recordMarksBulk(1, { marks: [{ studentId: 5, marksObtained: 20 }] }, 99, true),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('Marksheet has already been submitted or approved and is locked.');
     });
 
     it('should record marks successfully and audit changes', async () => {
@@ -132,9 +136,8 @@ describe('MarksService', () => {
         total_marks: 30,
       });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue({
-        lecturer_id: 2,
-        course_id: 10,
+      mockPrismaService.course.findUnique.mockResolvedValue({
+        lecturers: [{ lecturer_id: 2 }],
       });
       mockPrismaService.examMark.findFirst.mockResolvedValue(null);
       mockPrismaService.examMark.upsert.mockResolvedValue({
@@ -169,21 +172,21 @@ describe('MarksService', () => {
     it('should throw BadRequestException if no marks have been recorded', async () => {
       mockPrismaService.exam.findUnique.mockResolvedValue({ exam_id: 1, course_id: 10 });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue({
-        lecturer_id: 2,
-        course_id: 10,
+      mockPrismaService.course.findUnique.mockResolvedValue({
+        lecturers: [{ lecturer_id: 2 }],
       });
       mockPrismaService.examMark.count.mockResolvedValue(0);
 
-      await expect(service.submitMarks(1, 99, true)).rejects.toThrow(BadRequestException);
+      await expect(service.submitMarks(1, 99, true)).rejects.toThrow(
+        'Cannot submit empty marksheet.',
+      );
     });
 
     it('should successfully update status to SUBMITTED', async () => {
       mockPrismaService.exam.findUnique.mockResolvedValue({ exam_id: 1, course_id: 10 });
       mockPrismaService.lecturer.findUnique.mockResolvedValue({ lecturer_id: 2 });
-      mockPrismaService.courseLecturer.findUnique.mockResolvedValue({
-        lecturer_id: 2,
-        course_id: 10,
+      mockPrismaService.course.findUnique.mockResolvedValue({
+        lecturers: [{ lecturer_id: 2 }],
       });
       mockPrismaService.examMark.count.mockResolvedValue(5);
 
@@ -215,6 +218,7 @@ describe('MarksService', () => {
 
     it('should approve marksheet and compile grades if all exams approved', async () => {
       mockPrismaService.exam.findUnique.mockResolvedValue({ exam_id: 1, course_id: 10 });
+      mockPrismaService.course.findUnique.mockResolvedValue({ course_id: 10 });
       mockPrismaService.examMark.count.mockImplementation((params) => {
         if (params.where?.grading_status === 'SUBMITTED') {
           return 5; // Submitted count for approval check
@@ -253,13 +257,13 @@ describe('MarksService', () => {
         where: { exam_id: 1 },
         data: { grading_status: 'APPROVED' },
       });
-      // Grade computation check: 32/40 = 80%, 48/60 = 80%. Total Weighted = 80% (B+ or A- depending on mapping)
-      // 80% maps to A- (GP 3.7) in our mapPercentageToGrade
+      // The default 40/60 weights give a total of 80%, which maps to A- (3.7).
       expect(prisma.studentCourseGrade.upsert).toHaveBeenCalledWith({
         where: {
-          student_id_course_id: {
+          unique_student_course_grade_attempt: {
             student_id: 5,
             course_id: 10,
+            attempt_number: 1,
           },
         },
         update: {
@@ -268,17 +272,48 @@ describe('MarksService', () => {
           total_marks: 80,
           grade: 'A-',
           grade_point: 3.7,
+          attempt_type: 'PROPER',
+          max_allowed_grade: null,
+          result_status: 'FINAL',
         },
         create: {
           student_id: 5,
           course_id: 10,
+          attempt_number: 1,
           continuous_assessment_marks: 32,
           final_exam_marks: 48,
           total_marks: 80,
           grade: 'A-',
           grade_point: 3.7,
+          attempt_type: 'PROPER',
+          max_allowed_grade: null,
+          result_status: 'FINAL',
         },
       });
+    });
+  });
+
+  it('returns a received marksheet for revision and records the rejection reason', async () => {
+    mockPrismaService.course.findUnique.mockResolvedValue({
+      course_id: 10,
+      result_submission_status: 'RECEIVED_BY_STAFF',
+    });
+
+    await expect(service.staffRejectCourse(10, '  Verify total  ')).resolves.toEqual({
+      success: true,
+    });
+    expect(prisma.course.update).toHaveBeenCalledWith({
+      where: { course_id: 10 },
+      data: {
+        result_submission_status: 'REJECTED_BY_STAFF',
+        rejection_reason: 'Verify total',
+        marks_config: {},
+      },
+    });
+    expect(prisma.coursePublishingProgress.upsert).toHaveBeenCalledWith({
+      where: { course_id: 10 },
+      update: { results_published: false },
+      create: { course_id: 10, results_published: false },
     });
   });
 });

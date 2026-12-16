@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/authStore';
@@ -625,8 +626,7 @@ export default function StudentDirectoryPage() {
                   <tr>
                     <td colSpan={8} className="text-center py-20 text-muted-foreground">
                       <span className="inline-flex items-center gap-2">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                        Loading student directory records...
+                        <LatticeLoader />
                       </span>
                     </td>
                   </tr>
@@ -823,10 +823,7 @@ export default function StudentDirectoryPage() {
 
               {isFullRecordLoading ? (
                 <div className="flex flex-col items-center justify-center py-32 space-y-3">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Retrieving full academic history...
-                  </p>
+                  <LatticeLoader />
                 </div>
               ) : (
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -1189,6 +1186,7 @@ export default function StudentDirectoryPage() {
                                   );
                                   return (
                                     <div
+                                      data-list-item
                                       key={sem}
                                       className="p-2.5 rounded-xl border border-border/40 bg-secondary/10 flex flex-col items-center justify-center text-center"
                                     >
@@ -1241,6 +1239,7 @@ export default function StudentDirectoryPage() {
 
                           return (
                             <div
+                              data-list-item
                               key={sem}
                               className="border border-border/60 rounded-2xl overflow-hidden bg-card/15 shadow-sm space-y-0"
                             >
@@ -1421,6 +1420,7 @@ export default function StudentDirectoryPage() {
                       ) : (
                         graceAppsList.map((app: any) => (
                           <div
+                            data-list-item
                             key={app.grace_id}
                             className="p-5 bg-secondary/10 border border-border/60 rounded-2xl space-y-3 text-xs"
                           >
@@ -1495,6 +1495,7 @@ export default function StudentDirectoryPage() {
                       ) : (
                         recorrectionReqsList.map((req: any) => (
                           <div
+                            data-list-item
                             key={req.recorrection_id}
                             className="p-5 bg-secondary/10 border border-border/60 rounded-2xl space-y-3 text-xs"
                           >
@@ -1539,6 +1540,7 @@ export default function StudentDirectoryPage() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                   {req.subjects.map((sub: any, idx: number) => (
                                     <div
+                                      data-list-item
                                       key={idx}
                                       className="p-2 bg-secondary/30 border border-border/40 rounded-xl flex justify-between items-center"
                                     >
@@ -1591,6 +1593,7 @@ export default function StudentDirectoryPage() {
                       ) : (
                         medicalSubsList.map((med: any) => (
                           <div
+                            data-list-item
                             key={med.medical_id}
                             className="p-5 bg-secondary/10 border border-border/60 rounded-2xl space-y-3 text-xs"
                           >
@@ -1937,6 +1940,7 @@ export default function StudentDirectoryPage() {
 
                 return (
                   <div
+                    data-list-item
                     key={dist.courseId}
                     onClick={() => {
                       setSelectedLecturerCourseId(dist.courseId.toString());
@@ -2176,8 +2180,7 @@ export default function StudentDirectoryPage() {
                         <tr>
                           <td colSpan={7} className="text-center py-20 text-muted-foreground">
                             <span className="inline-flex items-center gap-2">
-                              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                              Loading enrolled students roster...
+                              <LatticeLoader />
                             </span>
                           </td>
                         </tr>

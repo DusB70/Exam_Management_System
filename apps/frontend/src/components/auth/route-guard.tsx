@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '../../store/authStore';
@@ -27,27 +28,7 @@ export default function RouteGuard({ children, allowedRoles }: RouteGuardProps) 
     }
   }, [isAuthenticated, user, isLoading, allowedRoles, router]);
 
-  if (isLoading) {
-    return (
-      <div
-        className="flex min-h-screen items-center justify-center bg-background text-foreground"
-        suppressHydrationWarning
-      >
-        <div className="flex flex-col items-center space-y-4" suppressHydrationWarning>
-          <div
-            className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"
-            suppressHydrationWarning
-          />
-          <p
-            className="text-sm font-medium text-muted-foreground animate-pulse"
-            suppressHydrationWarning
-          >
-            Checking authorization...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
 
   if (!isAuthenticated) {
     return null;

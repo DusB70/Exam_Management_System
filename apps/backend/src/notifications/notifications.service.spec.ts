@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from './notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -16,6 +17,7 @@ describe('NotificationsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
+        { provide: ConfigService, useValue: { get: jest.fn() } },
         {
           provide: PrismaService,
           useValue: mockPrismaService,
@@ -40,8 +42,7 @@ describe('NotificationsService', () => {
       const mockStudents = [
         {
           student_id: 1,
-          academic_year: 2026,
-          semester: '1.1',
+          batch: '25/26',
           user: {
             email: 'test@example.com',
             full_name: 'Test Student',
@@ -52,29 +53,28 @@ describe('NotificationsService', () => {
 
       const loggerSpy = jest.spyOn(service['logger'], 'log');
 
-      await service.sendResultsPublishedNotifications(2026, '1.1');
+      await service.sendResultsPublishedNotifications('25/26', '1.1');
 
       expect(prisma.student.findMany).toHaveBeenCalledWith({
-        where: { academic_year: 2026, semester: '1.1' },
+        where: { batch: '25/26' },
         include: { user: true },
       });
 
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Sending results publication email notifications'),
+        expect.stringContaining('Sending results published notifications to 1 students'),
       );
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[SIMULATED EMAIL SENT] To: test@example.com'),
+        expect.stringMatching(/^\[SIMULATED EMAIL\] Results notification .*test@example\.com$/),
       );
     });
   });
 
   describe('sendRegistrationOpenedNotifications', () => {
-    it('should find students and log simulated emails with formatted date', async () => {
+    it('should find students by batch and log simulated emails', async () => {
       const mockStudents = [
         {
           student_id: 2,
-          academic_year: 2026,
-          semester: '1.2',
+          batch: '25/26',
           user: {
             email: 'student2@example.com',
             full_name: 'Student Two',
@@ -86,18 +86,20 @@ describe('NotificationsService', () => {
       const loggerSpy = jest.spyOn(service['logger'], 'log');
       const endDate = new Date('2026-12-31');
 
-      await service.sendRegistrationOpenedNotifications(2026, '1.2', endDate);
+      await service.sendRegistrationOpenedNotifications('25/26', '1.2', endDate);
 
       expect(prisma.student.findMany).toHaveBeenCalledWith({
-        where: { academic_year: 2026, semester: '1.2' },
+        where: { batch: '25/26' },
         include: { user: true },
       });
 
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Sending course registration window email notifications'),
+        expect.stringContaining('Sending registration window notifications to 1 students'),
       );
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[SIMULATED EMAIL SENT] To: student2@example.com'),
+        expect.stringMatching(
+          /^\[SIMULATED EMAIL\] Registration notification .*student2@example\.com$/,
+        ),
       );
     });
   });

@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../../lib/api-client';
 import { useToast } from '../../../hooks/use-toast';
@@ -14,12 +15,13 @@ interface EligibleRepeatCourse {
   course_name: string;
   credit_value: number;
   semester: string;
-  previous_grade: string;
-  previous_grade_point: number;
+  previous_grade: string | null;
+  previous_grade_point: number | null;
   attempt_count: number;
   next_attempt_number: number;
-  max_allowed_grade: string;
+  max_allowed_grade: string | null;
   attempt_label: string;
+  registration_kind: 'REPEAT' | 'MEDICAL';
 }
 
 export default function ExamRegistrationPage() {
@@ -62,11 +64,13 @@ export default function ExamRegistrationPage() {
     fetchRepeatEligible();
   }, []);
 
-  const handleRegister = async (courseId: number, courseCode: string) => {
+  const handleRegister = async (course: EligibleRepeatCourse) => {
+    const { course_id: courseId, course_code: courseCode } = course;
+    const kind = course.registration_kind === 'MEDICAL' ? 'medical' : 'repeat';
     const confirmed = await confirm({
-      title: 'Register for Repeat Examination?',
-      message: `Are you sure you want to register for repeat examination in ${courseCode}? Your repeat attempt will be officially recorded.`,
-      confirmText: 'Register Repeat',
+      title: 'Register for this examination?',
+      message: `Register for the ${kind} examination in ${courseCode}?`,
+      confirmText: kind === 'medical' ? 'Register Medical' : 'Register Repeat',
       variant: 'primary',
     });
     if (!confirmed) return;
@@ -76,7 +80,7 @@ export default function ExamRegistrationPage() {
     try {
       const res = await apiClient.post('/registrations/repeat-register', { courseId });
       if (res.data?.success) {
-        toast.success(`Successfully registered for repeat examination in ${courseCode}!`);
+        toast.success(`Registered for the ${kind} examination in ${courseCode}.`);
         fetchRepeatEligible();
       }
     } catch (err: any) {
@@ -91,10 +95,11 @@ export default function ExamRegistrationPage() {
       {/* Title Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Repeat Exam Registration</h1>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Repeat and Medical Exam Registration
+          </h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
-            Register for repeat examinations for eligible subjects (grades below C, up to 3 total
-            attempts).
+            Register for eligible repeat subjects or subjects with an approved medical submission.
           </p>
         </div>
 
@@ -159,7 +164,7 @@ export default function ExamRegistrationPage() {
         <div className="px-6 py-4 border-b border-border/80 flex justify-between items-center bg-secondary/10">
           <h2 className="text-base font-bold text-foreground flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
-            Eligible Repeat Subjects
+            Eligible Repeat and Medical Subjects
           </h2>
           <span className="text-xs bg-primary/10 text-primary border border-primary/20 px-3 py-1 rounded-full font-bold">
             {eligibleCourses.length} Course{eligibleCourses.length !== 1 ? 's' : ''} Found
@@ -168,16 +173,16 @@ export default function ExamRegistrationPage() {
 
         {loading ? (
           <div className="p-12 text-center text-muted-foreground">
-            <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-3"></div>
-            Loading eligible repeat courses...
+            <LatticeLoader />
           </div>
         ) : eligibleCourses.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground">
             <CheckCircle className="w-12 h-12 text-emerald-500/60 mx-auto mb-3" />
-            <p className="text-base font-semibold text-foreground">No Eligible Repeat Subjects</p>
+            <p className="text-base font-semibold text-foreground">
+              No Eligible Repeat or Medical Subjects
+            </p>
             <p className="text-xs text-muted-foreground mt-1">
-              You do not have any subjects with grades below C eligible for repeat registration at
-              this time.
+              Eligible repeat subjects and approved medical subjects will appear here.
             </p>
           </div>
         ) : (
@@ -202,32 +207,42 @@ export default function ExamRegistrationPage() {
                     <td className="px-4 py-4 text-center font-mono text-muted-foreground font-bold">
                       {idx + 1}
                     </td>
-                    <td className="px-6 py-4 font-bold font-mono text-primary">{c.course_code}</td>
+                    <td className="px-6 py-4 font-bold font-mono text-primary whitespace-nowrap">
+                      {c.course_code}
+                    </td>
                     <td className="px-6 py-4 font-semibold text-foreground">{c.course_name}</td>
                     <td className="px-6 py-4 font-mono text-muted-foreground">{c.credit_value}</td>
-                    <td className="px-6 py-4 text-muted-foreground">Sem {c.semester}</td>
+                    <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">
+                      Sem {c.semester}
+                    </td>
                     <td className="px-6 py-4">
-                      <span className="bg-rose-500/10 text-rose-500 border border-rose-500/20 px-2.5 py-1 rounded-lg text-xs font-bold font-mono">
-                        {c.previous_grade} ({c.previous_grade_point.toFixed(2)})
+                      <span className="inline-flex items-center whitespace-nowrap bg-rose-500/10 text-rose-500 border border-rose-500/20 px-2.5 py-1 rounded-lg text-xs font-bold font-mono">
+                        {c.previous_grade && c.previous_grade_point != null
+                          ? `${c.previous_grade} (${c.previous_grade_point.toFixed(2)})`
+                          : '—'}
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2.5 py-1 rounded-lg text-xs font-semibold">
+                      <span className="inline-flex items-center whitespace-nowrap bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2.5 py-1 rounded-lg text-xs font-semibold">
                         {c.attempt_label} (Attempt {c.next_attempt_number}/3)
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="text-muted-foreground text-xs font-semibold">
-                        Max {c.max_allowed_grade}
+                      <span className="text-muted-foreground text-xs font-semibold whitespace-nowrap">
+                        {c.max_allowed_grade ? `Max ${c.max_allowed_grade}` : '—'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <button
-                        onClick={() => handleRegister(c.course_id, c.course_code)}
+                        onClick={() => handleRegister(c)}
                         disabled={registeringId === c.course_id || !activePeriod}
-                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-semibold transition-all shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-semibold transition-all shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
-                        {registeringId === c.course_id ? 'Registering...' : 'Register Repeat'}
+                        {registeringId === c.course_id
+                          ? 'Registering...'
+                          : c.registration_kind === 'MEDICAL'
+                            ? 'Register Medical'
+                            : 'Register Repeat'}
                       </button>
                     </td>
                   </tr>

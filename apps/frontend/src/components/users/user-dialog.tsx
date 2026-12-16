@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { LECTURER_DESIGNATIONS } from '@ems/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../lib/api-client';
 import { useToast } from '../../hooks/use-toast';
@@ -41,6 +42,13 @@ const UserFormSchema = BaseUserFormSchema.extend({
   studentProfile: z
     .object({
       registrationNumber: z.string().optional().or(z.literal('')),
+      enrollmentDate: z.string().optional(),
+      universityEmail: z
+        .string()
+        .trim()
+        .email('Invalid university email address')
+        .or(z.literal(''))
+        .optional(),
       indexNumber: z.string().optional().or(z.literal('')),
       degreeId: z.coerce.number().optional(),
       specializationId: z.coerce.number().optional().nullable().or(z.literal('')),
@@ -49,6 +57,7 @@ const UserFormSchema = BaseUserFormSchema.extend({
     .optional(),
   lecturerProfile: z
     .object({
+      designation: z.enum(LECTURER_DESIGNATIONS).or(z.literal('')).optional(),
       employeeNumber: z.string().optional().or(z.literal('')),
       departmentId: z.coerce.number().optional(),
       specialization: z.string().optional().or(z.literal('')),
@@ -196,6 +205,8 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
         studentProfile: user.student
           ? {
               registrationNumber: user.student.registration_number,
+              enrollmentDate: user.student.enrollment_date?.slice(0, 10) || '',
+              universityEmail: user.student.university_email || '',
               indexNumber: user.student.index_number || '',
               degreeId: user.student.degree_id,
               specializationId: user.student.specialization_id || '',
@@ -204,6 +215,7 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
           : undefined,
         lecturerProfile: user.lecturer
           ? {
+              designation: user.lecturer.designation || '',
               employeeNumber: user.lecturer.employee_number,
               departmentId: user.lecturer.department_id,
               specialization: user.lecturer.specialization || '',
@@ -233,6 +245,7 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
           batch: '21/22',
         },
         lecturerProfile: {
+          designation: '',
           employeeNumber: '',
           departmentId: 0,
           specialization: '',
@@ -259,6 +272,15 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
     // Clean payload of unused profile objects to prevent validation failure on server
     if (Number(data.roleId) !== 4) delete payload.studentProfile;
     if (Number(data.roleId) !== 3) delete payload.lecturerProfile;
+
+    if (payload.studentProfile) {
+      payload.studentProfile.enrollmentDate ||= null;
+      payload.studentProfile.universityEmail ||= null;
+    }
+
+    if (payload.lecturerProfile) {
+      payload.lecturerProfile.designation ||= null;
+    }
 
     // Convert empty specialization to null
     if (payload.studentProfile && !payload.studentProfile.specializationId) {
@@ -600,6 +622,41 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
                   </div>
 
                   <div>
+                    <label
+                      htmlFor="enrollmentDate"
+                      className="block text-xs font-semibold text-muted-foreground mb-1.5"
+                    >
+                      Enrollment Date
+                    </label>
+                    <input
+                      id="enrollmentDate"
+                      type="date"
+                      {...register('studentProfile.enrollmentDate')}
+                      className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="universityEmail"
+                      className="block text-xs font-semibold text-muted-foreground mb-1.5"
+                    >
+                      University Email
+                    </label>
+                    <input
+                      id="universityEmail"
+                      type="email"
+                      {...register('studentProfile.universityEmail')}
+                      className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
+                    />
+                    {errors.studentProfile?.universityEmail && (
+                      <p className="mt-1 text-xs text-destructive">
+                        {errors.studentProfile.universityEmail.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
                       Enrollment Year
                     </label>
@@ -679,6 +736,26 @@ export default function UserDialog({ open, onClose, user, onSuccess }: UserDialo
             {selectedRoleId === 3 && (
               <div className="border-t border-border/60 pt-6 space-y-4">
                 <h4 className="text-sm font-bold text-primary">Lecturer Academic Profile</h4>
+                <div>
+                  <label
+                    htmlFor="lecturer-designation"
+                    className="block text-xs font-semibold text-muted-foreground mb-1.5"
+                  >
+                    Designation
+                  </label>
+                  <select
+                    id="lecturer-designation"
+                    {...register('lecturerProfile.designation')}
+                    className="w-full px-4 py-2.5 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
+                  >
+                    <option value="">Select designation</option>
+                    {LECTURER_DESIGNATIONS.map((designation) => (
+                      <option key={designation} value={designation}>
+                        {designation}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1.5">

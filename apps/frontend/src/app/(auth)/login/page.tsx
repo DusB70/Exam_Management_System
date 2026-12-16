@@ -251,6 +251,7 @@ export default function LoginPage() {
 
                 return (
                   <button
+                    data-list-item
                     key={roleConfig.role}
                     type="button"
                     onClick={() => !signingInRole && !isSubmitting && handleQuickLogin(roleConfig)}

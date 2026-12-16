@@ -134,7 +134,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           { name: 'Course Registration', href: '/registration', icon: BookOpen },
           { name: 'Exam Registration', href: '/exam-registration', icon: ClipboardList },
           { name: 'Exam Timetable', href: '/exams', icon: Calendar },
-          { name: 'My Academic Results', href: '/results', icon: FileBarChart },
+          { name: 'Academic Results', href: '/results', icon: FileBarChart },
           { name: 'Forms & Requests', href: '/requests', icon: FileSpreadsheet },
           { name: 'My Profile', href: '/profile', icon: UserIcon },
         ];
@@ -166,6 +166,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               const active = pathname === item.href;
               return (
                 <Link
+                  data-list-item
                   key={item.name}
                   href={item.href}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
@@ -287,6 +288,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               const active = pathname === item.href;
               return (
                 <Link
+                  data-list-item
                   key={item.name}
                   href={item.href}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${

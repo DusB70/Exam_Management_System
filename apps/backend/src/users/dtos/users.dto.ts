@@ -1,9 +1,11 @@
+import { LECTURER_DESIGNATIONS } from '@ems/shared';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
   IsEmail,
   IsInt,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -20,6 +22,14 @@ export class StudentProfileDto {
   @IsNotEmpty({ message: 'Index number is required' })
   indexNumber!: string;
 
+  @IsOptional()
+  @IsDateString({ strict: true })
+  enrollmentDate?: string | null;
+
+  @IsOptional()
+  @IsEmail()
+  universityEmail?: string | null;
+
   @IsInt()
   degreeId!: number;
 
@@ -33,6 +43,10 @@ export class StudentProfileDto {
 }
 
 export class LecturerProfileDto {
+  @IsOptional()
+  @IsIn(LECTURER_DESIGNATIONS)
+  designation?: string | null;
+
   @IsString()
   @IsNotEmpty({ message: 'Employee number is required' })
   employeeNumber!: string;

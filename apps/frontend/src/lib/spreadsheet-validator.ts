@@ -1,4 +1,10 @@
 import * as XLSX from 'xlsx';
+import {
+  ACADEMIC_IMPORT_HEADERS,
+  getStudentImportProfileErrors,
+  parseEnrollmentDate,
+  parseGpaStatus,
+} from '@ems/shared';
 import type { SpreadsheetValidationResult } from '../components/imports/spreadsheet-inspector-modal';
 
 function normalizeKey(key: string): string {
@@ -16,7 +22,11 @@ function hasMatchingHeader(headerRow: string[], possibleKeys: string[]): boolean
   });
 }
 
-function getVal(row: Record<string, any>, possibleKeys: string[]): string {
+function getVal(
+  row: Record<string, any>,
+  possibleKeys: string[],
+  allowPartialMatch = true,
+): string {
   const rowKeys = Object.keys(row);
   // 1. Direct match
   for (const pKey of possibleKeys) {
@@ -31,13 +41,18 @@ function getVal(row: Record<string, any>, possibleKeys: string[]): string {
       return String(row[foundKey]).trim();
     }
   }
+  if (!allowPartialMatch) return '';
+
   // 2. Partial match fallback
   for (const pKey of possibleKeys) {
     const cleanPKey = normalizeKey(pKey);
     if (cleanPKey.length < 4) continue;
     const foundKey = rowKeys.find((rk) => {
       const cleanRk = normalizeKey(rk);
-      return cleanRk.includes(cleanPKey) || cleanPKey.includes(cleanRk);
+      return (
+        !ACADEMIC_IMPORT_HEADERS.includes(cleanRk) &&
+        (cleanRk.includes(cleanPKey) || cleanPKey.includes(cleanRk))
+      );
     });
     if (
       foundKey &&
@@ -90,6 +105,7 @@ export async function validateCoursesSpreadsheetLocally(
     'courseCode',
     'courseName',
     'creditValue',
+    'gpaStatus',
     'semester',
     'department',
     'degree',
@@ -145,6 +161,10 @@ export async function validateCoursesSpreadsheetLocally(
     const rowErrors: string[] = [];
     const courseCode = getVal(row, ['coursecode', 'course_code', 'course code', 'code']);
     const courseName = getVal(row, ['coursename', 'course_name', 'course name', 'name', 'title']);
+    const rawGpaStatus = getVal(row, ['gpaStatus', 'isGpa'], false);
+    const gpaStatus = parseGpaStatus(rawGpaStatus);
+    if (!gpaStatus) rowErrors.push('GPA Status must be GPA or Non-GPA.');
+
     const creditValue = getVal(row, [
       'creditvalue',
       'credit_value',
@@ -243,6 +263,7 @@ export async function validateCoursesSpreadsheetLocally(
       courseCode: cleanCode || courseCode,
       courseName,
       creditValue,
+      gpaStatus: gpaStatus || rawGpaStatus,
       semester: cleanSemester || semester,
       department,
       degree,
@@ -279,6 +300,8 @@ export async function validateStudentsSpreadsheetLocally(
     'email',
     'nicNo',
     'dateOfBirth',
+    'enrollmentDate',
+    'universityEmail',
     'phoneNumber',
     'address',
     'indexNumber',
@@ -385,6 +408,13 @@ export async function validateStudentsSpreadsheetLocally(
 
   const parsedRows = rows.map((row, index) => {
     const rowErrors: string[] = [];
+
+    const universityEmail = getVal(row, ['universityEmail'], false);
+    const rawEnrollmentDate = getVal(row, ['enrollmentDate'], false);
+    const enrollmentDate = parseEnrollmentDate(rawEnrollmentDate);
+    rowErrors.push(
+      ...getStudentImportProfileErrors(universityEmail, rawEnrollmentDate, enrollmentDate),
+    );
 
     const fullName = getVal(row, ['fullname', 'full_name', 'full name', 'name']);
     const nameWithInitials = getVal(row, [
@@ -502,6 +532,8 @@ export async function validateStudentsSpreadsheetLocally(
       email,
       nicNo,
       dateOfBirth,
+      enrollmentDate: enrollmentDate || rawEnrollmentDate,
+      universityEmail,
       phoneNumber,
       address,
       indexNumber,

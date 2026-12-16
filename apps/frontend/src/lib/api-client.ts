@@ -3,8 +3,18 @@ import { useAuthStore } from '../store/authStore';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
+function getApiBaseUrl() {
+  if (typeof window === 'undefined') return API_URL;
+  const url = new URL(API_URL, window.location.origin);
+  const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+  if (loopbackHosts.includes(url.hostname) && loopbackHosts.includes(window.location.hostname)) {
+    url.hostname = window.location.hostname;
+  }
+  return url.href;
+}
+
 export const apiClient = axios.create({
-  baseURL: API_URL,
+  baseURL: getApiBaseUrl(),
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',

@@ -69,6 +69,7 @@ model Student {
   progression_status  String               @default("REGULAR") @db.VarChar(30)
   target_re_evaluation_sem String?         @db.VarChar(10)
   status              String               @default("ACTIVE") @db.VarChar(20)
+  university_email    String?
   enrollment_date     DateTime?            @db.Timestamp(6)
   graduation_date     DateTime?            @db.Timestamp(6)
   registrations       CourseRegistration[]
@@ -89,6 +90,7 @@ model Student {
 model Lecturer {
   lecturer_id     Int              @id @default(autoincrement())
   user_id         Int              @unique
+  designation     String?
   employee_number String           @unique @db.VarChar(50)
   department_id   Int
   specialization  String?          @db.VarChar(100)
@@ -141,6 +143,7 @@ model Course {
   course_id         Int                  @id @default(autoincrement())
   course_code       String               @unique @db.VarChar(20)
   course_name       String               @db.VarChar(150)
+  is_gpa            Boolean              @default(true)
   credit_value      Decimal              @db.Decimal(3, 1)
   department_id     Int
   specialization_id Int?

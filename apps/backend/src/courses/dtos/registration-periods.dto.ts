@@ -26,9 +26,9 @@ export class CreatePeriodDto {
   })
   semester!: string;
 
-  @IsString()
+  @IsEnum(WindowType)
   @IsOptional()
-  windowType?: string;
+  windowType?: WindowType;
 
   @IsDateString()
   startDate!: string;

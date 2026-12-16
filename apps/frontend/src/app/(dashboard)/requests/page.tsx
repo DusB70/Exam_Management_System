@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import LatticeLoader from '@/components/ui/lattice-loader';
+import React, { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
 import { useAuthStore } from '../../../store/authStore';
@@ -10,9 +11,19 @@ import { useProgressiveList } from '../../../hooks/use-progressive-load';
 import { ProgressiveLoadFooter } from '../../../components/ui/progressive-load-footer';
 import { useBulkSelection, runBulkDelete } from '../../../hooks/use-bulk-selection';
 import { BulkDeleteButton, SelectAllCheckbox } from '../../../components/ui/bulk-delete-button';
+import { RequestForm } from '../../../components/requests/request-form';
+import { AttachmentPreview } from '../../../components/requests/attachment-preview';
+import { SubmissionExamName } from '../../../components/requests/submission-exam-name';
+import RubberSegment from '../../../components/ui/rubber-segment';
+import { SwipeRow } from '../../../components/ui/swipe-row';
+import {
+  MedicalExamPicker,
+  type MedicalExamSubject,
+} from '../../../components/requests/medical-exam-picker';
 import { UserRole } from '@ems/shared';
 import {
   Upload,
+  ChevronDown,
   Plus,
   Trash2,
   Download,
@@ -24,6 +35,33 @@ import {
   Send,
 } from 'lucide-react';
 
+const submissionTypes = [
+  { value: 'medical', label: 'Medical' },
+  { value: 'grace', label: 'Grace Chance' },
+  { value: 'recorrection', label: 'Recorrection' },
+] as const;
+
+const formSegmentColors = {
+  trackColor: 'hsl(var(--secondary) / 0.35)',
+  thumbColor: 'color-mix(in srgb, hsl(var(--primary)) 10%, hsl(var(--card)))',
+  textColor: 'hsl(var(--foreground))',
+  activeTextColor: 'hsl(var(--primary))',
+};
+
+function medicalSemesterLabel(request: { semesters?: string[] }) {
+  const semesters = request.semesters ?? [];
+  return semesters.length
+    ? `Semester${semesters.length > 1 ? 's' : ''} ${semesters.join(', ')}`
+    : 'Semester unavailable';
+}
+
+const medicalDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Colombo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 export default function RequestsPortalPage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -33,9 +71,14 @@ export default function RequestsPortalPage() {
 
   // Active Tab: student history/submissions, staff dashboard
   const [activeTab, setActiveTab] = useState<'submissions' | 'submit'>('submissions');
+  const isViewingNewRequest = isStudent && activeTab === 'submit';
 
   // Selected request type for submission
   const [requestType, setRequestType] = useState<'medical' | 'grace' | 'recorrection'>('medical');
+  const [submissionType, setSubmissionType] =
+    useState<(typeof submissionTypes)[number]['value']>('medical');
+  const [hoveredSubmission, setHoveredSubmission] = useState<string | null>(null);
+  const [expandedSubmission, setExpandedSubmission] = useState<string | null>(null);
 
   // Detail Modal for reviewing a submission
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
@@ -46,10 +89,7 @@ export default function RequestsPortalPage() {
   // -------------------------------------------------------------
   // FORM STATE - MEDICAL SUBMISSION
   // -------------------------------------------------------------
-  const [medExamName, setMedExamName] = useState('');
-  const [medSubjects, setMedSubjects] = useState<
-    Array<{ date: string; course_code: string; title: string }>
-  >([{ date: '', course_code: '', title: '' }]);
+  const [medSubjects, setMedSubjects] = useState<MedicalExamSubject[]>([]);
   const [medCertFile, setMedCertFile] = useState<File | null>(null);
   const [medLetterFile, setMedLetterFile] = useState<File | null>(null);
 
@@ -112,13 +152,44 @@ export default function RequestsPortalPage() {
 
   // Student requests list
   const { data: studentRequests, isLoading: isStudentLoading } = useQuery({
-    queryKey: ['student-requests'],
+    queryKey: ['student-requests', user?.id],
     queryFn: async () => {
       const res = await apiClient.get('/requests/student');
       return res.data?.data;
     },
     enabled: isStudent,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      activeTab === 'submissions' &&
+      query.state.data?.medicals?.some((medical: any) => medical.status === 'PENDING')
+        ? 15_000
+        : false,
   });
+
+  const {
+    data: medicalOptions = [],
+    isLoading: isMedicalOptionsLoading,
+    isError: medicalOptionsFailed,
+  } = useQuery({
+    queryKey: ['medical-exam-options', user?.id],
+    queryFn: async () => {
+      const res = await apiClient.get('/requests/medical/options');
+      return res.data.data as MedicalExamSubject[];
+    },
+    enabled: isViewingNewRequest && requestType === 'medical',
+    refetchOnWindowFocus: true,
+    refetchInterval: () => {
+      const now = new Date();
+      const dayStart = Date.parse(`${medicalDay.format(now)}T00:00:00+05:30`);
+      return dayStart + 86_400_000 - now.getTime() + 1_000;
+    },
+  });
+  const hasUnavailableMedicalSelection = medSubjects.some(
+    (subject) =>
+      !medicalOptions.some(
+        (option) => option.timetable_id === subject.timetable_id && option.status === 'AVAILABLE',
+      ),
+  );
 
   // Staff submissions list
   const { data: staffSubmissions, isLoading: isStaffLoading } = useQuery({
@@ -132,11 +203,17 @@ export default function RequestsPortalPage() {
 
   const combinedStudentRequests = useMemo(() => {
     if (!studentRequests) return [];
-    return [
-      ...(studentRequests.medicals || []).map((req: any) => ({
-        _reqType: 'medical' as const,
-        req,
-      })),
+    const requests = [
+      ...[...(studentRequests.medicals || [])]
+        .sort((a, b) =>
+          medicalSemesterLabel(a).localeCompare(medicalSemesterLabel(b), undefined, {
+            numeric: true,
+          }),
+        )
+        .map((req: any) => ({
+          _reqType: 'medical' as const,
+          req,
+        })),
       ...(studentRequests.graces || []).map((req: any) => ({
         _reqType: 'grace' as const,
         req,
@@ -146,15 +223,22 @@ export default function RequestsPortalPage() {
         req,
       })),
     ];
-  }, [studentRequests]);
+    return requests.filter(({ _reqType }) => _reqType === submissionType);
+  }, [studentRequests, submissionType]);
 
   const combinedStaffSubmissions = useMemo(() => {
     if (!staffSubmissions) return [];
     return [
-      ...(staffSubmissions.medicals || []).map((req: any) => ({
-        _reqType: 'medical' as const,
-        req,
-      })),
+      ...[...(staffSubmissions.medicals || [])]
+        .sort((a, b) =>
+          medicalSemesterLabel(a).localeCompare(medicalSemesterLabel(b), undefined, {
+            numeric: true,
+          }),
+        )
+        .map((req: any) => ({
+          _reqType: 'medical' as const,
+          req,
+        })),
       ...(staffSubmissions.graces || []).map((req: any) => ({
         _reqType: 'grace' as const,
         req,
@@ -191,7 +275,9 @@ export default function RequestsPortalPage() {
 
   const studentSelection = useBulkSelection<string>();
   const staffSelection = useBulkSelection<string>();
+  const studentSubmissionsCard = useRef<HTMLDivElement>(null);
   const [isBulkDeletingSubmissions, setIsBulkDeletingSubmissions] = useState(false);
+  const deletionInProgress = useRef(false);
 
   const selectableStudentRequestKeys = useMemo(
     () =>
@@ -206,33 +292,39 @@ export default function RequestsPortalPage() {
     [combinedStaffSubmissions],
   );
 
-  const handleBulkDeleteSubmissions = async (mode: 'student' | 'staff') => {
+  const handleDeleteSubmissions = async (mode: 'student' | 'staff', swipedId?: string) => {
     const selection = mode === 'student' ? studentSelection : staffSelection;
-    const ids = Array.from(selection.selectedIds);
-    if (ids.length === 0) return;
+    const ids = swipedId ? [swipedId] : selection.selectedIds;
+    if (ids.length === 0 || deletionInProgress.current) return;
 
-    const confirmed = await confirm({
-      title: `Delete ${ids.length} Submission${ids.length === 1 ? '' : 's'}?`,
-      message: `Are you sure you want to permanently delete ${ids.length} selected submission${ids.length === 1 ? '' : 's'}? This action cannot be undone.`,
-      confirmText: `Delete ${ids.length}`,
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
-
-    setIsBulkDeletingSubmissions(true);
+    deletionInProgress.current = true;
     try {
+      const confirmed = await confirm({
+        title: `Delete ${ids.length} Submission${ids.length === 1 ? '' : 's'}?`,
+        message: swipedId
+          ? 'Are you sure you want to permanently delete this submission? This action cannot be undone.'
+          : `Are you sure you want to permanently delete ${ids.length} selected submission${ids.length === 1 ? '' : 's'}? This action cannot be undone.`,
+        confirmText: `Delete ${ids.length}`,
+        variant: 'destructive',
+      });
+      if (!confirmed) return;
+
+      setIsBulkDeletingSubmissions(true);
       const result = await runBulkDelete(ids, async (compositeKey) => {
         const [reqType, idStr] = compositeKey.split(':');
         await apiClient.delete(`/requests/${reqType}/${idStr}`);
       });
 
-      queryClient.invalidateQueries({
+      if (result.deletedCount > 0) {
+        if (swipedId) selection.removeFromSelection([swipedId]);
+        else selection.clear();
+        if (mode === 'student')
+          queryClient.invalidateQueries({ queryKey: ['medical-exam-options', user?.id] });
+      }
+
+      await queryClient.invalidateQueries({
         queryKey: [mode === 'student' ? 'student-requests' : 'staff-submissions'],
       });
-
-      if (result.deletedCount > 0) {
-        selection.clear();
-      }
 
       if (result.failedCount > 0) {
         toast.warning(
@@ -242,6 +334,7 @@ export default function RequestsPortalPage() {
         toast.success(`Deleted ${result.deletedCount} submission(s) successfully.`);
       }
     } finally {
+      deletionInProgress.current = false;
       setIsBulkDeletingSubmissions(false);
     }
   };
@@ -260,15 +353,16 @@ export default function RequestsPortalPage() {
     onSuccess: () => {
       toast.success('Medical submission submitted successfully!');
       queryClient.invalidateQueries({ queryKey: ['student-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['medical-exam-options', user?.id] });
       // Reset form
-      setMedExamName('');
-      setMedSubjects([{ date: '', course_code: '', title: '' }]);
+      setMedSubjects([]);
       setMedCertFile(null);
       setMedLetterFile(null);
       setActiveTab('submissions');
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Failed to submit medical request.');
+      queryClient.invalidateQueries({ queryKey: ['medical-exam-options', user?.id] });
     },
   });
 
@@ -351,20 +445,6 @@ export default function RequestsPortalPage() {
   // -------------------------------------------------------------
   // HELPER FUNCTIONS
   // -------------------------------------------------------------
-
-  const handleAddMedSubject = () => {
-    setMedSubjects([...medSubjects, { date: '', course_code: '', title: '' }]);
-  };
-
-  const handleRemoveMedSubject = (index: number) => {
-    setMedSubjects(medSubjects.filter((_, i) => i !== index));
-  };
-
-  const handleMedSubjectChange = (index: number, field: string, value: string) => {
-    const updated = [...medSubjects];
-    updated[index] = { ...updated[index], [field]: value };
-    setMedSubjects(updated);
-  };
 
   const handleAddGraceSubject = () => {
     setGraceIncompleteSubjects([
@@ -454,28 +534,16 @@ export default function RequestsPortalPage() {
 
   const handleMedicalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!medExamName) return toast.warning('Please enter the examination name.');
+    if (!medSubjects.length) return toast.warning('Select at least one missed subject.');
+    if (hasUnavailableMedicalSelection)
+      return toast.warning('Remove unavailable subjects before submitting.');
     if (!medCertFile) return toast.warning('Please upload the medical certificate.');
 
-    const now = new Date();
-    for (const sub of medSubjects) {
-      if (sub.date) {
-        const examDate = new Date(sub.date);
-        if (!isNaN(examDate.getTime())) {
-          const diffMs = now.getTime() - examDate.getTime();
-          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-          if (diffDays > 14) {
-            return toast.error(
-              `Medical submission deadline has expired for course '${sub.course_code || 'selected course'}'. Medicals must be submitted within 14 days of the examination date (${diffDays} days elapsed).`,
-            );
-          }
-        }
-      }
-    }
-
     const formData = new FormData();
-    formData.append('exam_name', medExamName);
-    formData.append('subjects', JSON.stringify(medSubjects));
+    formData.append(
+      'timetable_ids',
+      JSON.stringify(medSubjects.map((subject) => subject.timetable_id)),
+    );
     formData.append('medical_certificate', medCertFile);
     if (medLetterFile) {
       formData.append('request_letter', medLetterFile);
@@ -562,7 +630,7 @@ export default function RequestsPortalPage() {
             }`}
           >
             <FileText className="h-4 w-4" />
-            My Submissions
+            My Submission Status
           </button>
           <button
             onClick={() => setActiveTab('submit')}
@@ -580,348 +648,322 @@ export default function RequestsPortalPage() {
 
       {/* STUDENT: VIEW SUBMISSIONS */}
       {isStudent && activeTab === 'submissions' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          <RubberSegment
+            {...formSegmentColors}
+            aria-label="Submission type"
+            className="w-full sm:w-auto"
+            items={submissionTypes}
+            value={submissionType}
+            disabled={isBulkDeletingSubmissions}
+            onChange={(value) => {
+              setSubmissionType(value);
+              setHoveredSubmission(null);
+              setExpandedSubmission(null);
+              studentSelection.clear();
+            }}
+          />
           {isStudentLoading ? (
-            <div className="text-center py-20 text-muted-foreground">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent inline-block mr-2"></span>
-              Loading your request history...
-            </div>
-          ) : !studentRequests ||
-            (studentRequests.medicals.length === 0 &&
-              studentRequests.graces.length === 0 &&
-              studentRequests.recorrections.length === 0) ? (
-            <div className="text-center py-20 bg-card/25 border border-border/80 rounded-2xl p-8">
-              <p className="text-muted-foreground">You have not submitted any forms yet.</p>
-              <button
-                onClick={() => setActiveTab('submit')}
-                className="mt-4 px-4 py-2 bg-primary text-primary-foreground text-sm font-semibold rounded-xl"
-              >
-                Submit First Request
-              </button>
-            </div>
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Loading your submissions…
+            </p>
           ) : (
-            <div className="space-y-4">
-              {selectableStudentRequestKeys.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-card/40 border border-border/70 rounded-2xl px-4 py-3">
-                  <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-muted-foreground cursor-pointer select-none">
-                    <SelectAllCheckbox
-                      checked={studentSelection.isAllSelected(selectableStudentRequestKeys)}
-                      indeterminate={studentSelection.isIndeterminate(selectableStudentRequestKeys)}
-                      disabled={isBulkDeletingSubmissions}
-                      onChange={() => studentSelection.toggleAll(selectableStudentRequestKeys)}
-                      ariaLabel="Select all pending submissions"
-                    />
-                    <span>
-                      Select all pending submissions ({selectableStudentRequestKeys.length})
-                    </span>
-                  </label>
+            <div
+              ref={studentSubmissionsCard}
+              className="relative overflow-hidden rounded-2xl border border-border bg-card [container-type:inline-size]"
+            >
+              {studentSelection.selectedCount > 0 && (
+                <div className="flex justify-end border-b border-border/70 px-4 py-2">
                   <BulkDeleteButton
                     count={studentSelection.selectedCount}
                     isDeleting={isBulkDeletingSubmissions}
-                    onClick={() => handleBulkDeleteSubmissions('student')}
+                    onClick={() => handleDeleteSubmissions('student')}
                   />
                 </div>
               )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {visibleStudentRequests.map(({ _reqType, req }) => {
-                  const selKey = getRequestSelectionKey({ _reqType, req });
-                  const canDelete = req.status === 'PENDING';
-
-                  if (_reqType === 'medical') {
-                    return (
-                      <div
-                        key={`med-${req.medical_id}`}
-                        className="bg-card border border-border rounded-2xl p-5 space-y-4 hover:shadow-lg transition-shadow"
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border bg-secondary/30 text-xs font-semibold text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="w-12 px-4 py-3">
+                        <SelectAllCheckbox
+                          checked={studentSelection.isAllSelected(selectableStudentRequestKeys)}
+                          indeterminate={studentSelection.isIndeterminate(
+                            selectableStudentRequestKeys,
+                          )}
+                          disabled={
+                            isBulkDeletingSubmissions || !selectableStudentRequestKeys.length
+                          }
+                          onChange={() => studentSelection.toggleAll(selectableStudentRequestKeys)}
+                          ariaLabel="Select all pending submissions in this tab"
+                        />
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Submission
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Details
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Submitted
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="w-px whitespace-nowrap px-4 py-3 text-left">
+                        Files
+                      </th>
+                    </tr>
+                  </thead>
+                  {visibleStudentRequests.map(({ _reqType, req }, index) => {
+                    const key = getRequestSelectionKey({ _reqType, req });
+                    const id = Number(key.split(':')[1]);
+                    const medical = _reqType === 'medical';
+                    const grace = _reqType === 'grace';
+                    const semester = medical ? medicalSemesterLabel(req) : null;
+                    const showSemester =
+                      medical &&
+                      (index === 0 ||
+                        medicalSemesterLabel(visibleStudentRequests[index - 1].req) !== semester);
+                    const attachment = medical ? req.medical_certificate_url : req.receipt_url;
+                    const entries: Array<{
+                      course_code?: string;
+                      code?: string;
+                      title?: string;
+                      course_name?: string;
+                    }> = (grace ? req.incomplete_subjects : req.subjects) ?? [];
+                    const subjects = entries
+                      .map((subject) => ({
+                        code: subject.course_code || subject.code,
+                        name: subject.course_name || subject.title,
+                      }))
+                      .filter(({ code, name }) => code || name);
+                    const subjectCount = subjects.length;
+                    const showSubjects = hoveredSubmission === key || expandedSubmission === key;
+                    const subjectListId = `submitted-subjects-${_reqType}-${id}`;
+                    const canSelect = req.status === 'PENDING' && !isBulkDeletingSubmissions;
+                    const selected = studentSelection.isSelected(key);
+                    const title = grace ? 'Grace Chance Application' : req.exam_name;
+                    const submissionTitle = subjectCount ? (
+                      <button
+                        type="button"
+                        aria-expanded={showSubjects}
+                        aria-controls={subjectListId}
+                        onClick={(event) => {
+                          if (event.detail && hoveredSubmission === key) return;
+                          setExpandedSubmission((current) => (current === key ? null : key));
+                        }}
+                        className="inline-flex max-w-full items-center gap-1.5 text-left hover:text-primary"
                       >
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={studentSelection.isSelected(selKey)}
-                              disabled={!canDelete || isBulkDeletingSubmissions}
-                              onChange={() => studentSelection.toggle(selKey)}
-                              aria-label={`Select medical submission ${req.medical_id}`}
-                              title={
-                                canDelete
-                                  ? 'Select submission'
-                                  : 'Only pending requests can be deleted'
-                              }
-                              className={`h-4 w-4 rounded border-border/80 bg-secondary/40 text-primary focus:ring-primary/40 accent-primary ${
-                                canDelete ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
-                              }`}
-                            />
-                            <span className="px-2.5 py-1 bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-bold rounded-lg uppercase">
-                              Medical Form 8.2
-                            </span>
-                          </div>
-                          {getStatusBadge(req.status)}
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-foreground line-clamp-1">
-                            {req.exam_name}
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Submitted: {new Date(req.created_at).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          <strong>Missed courses:</strong> {req.subjects?.length || 0} subjects
-                        </div>
-                        <div className="flex gap-2 pt-2">
-                          <button
-                            onClick={() => handleDownloadPdf('medical', req.medical_id)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl hover:bg-secondary/80 transition"
-                          >
-                            <Download className="h-3.5 w-3.5" /> PDF
-                          </button>
-                          <button
-                            onClick={() => handleViewAttachment(req.medical_certificate_url)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl hover:bg-secondary/80 transition"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> Medical cert
-                          </button>
-                        </div>
-                      </div>
+                        <SubmissionExamName name={title} />
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 ${showSubjects ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                    ) : (
+                      <SubmissionExamName name={title} />
                     );
-                  }
-                  if (_reqType === 'grace') {
                     return (
-                      <div
-                        key={`grace-${req.grace_id}`}
-                        className="bg-card border border-border rounded-2xl p-5 space-y-4 hover:shadow-lg transition-shadow"
-                      >
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={studentSelection.isSelected(selKey)}
-                              disabled={!canDelete || isBulkDeletingSubmissions}
-                              onChange={() => studentSelection.toggle(selKey)}
-                              aria-label={`Select grace submission ${req.grace_id}`}
-                              title={
-                                canDelete
-                                  ? 'Select submission'
-                                  : 'Only pending requests can be deleted'
-                              }
-                              className={`h-4 w-4 rounded border-border/80 bg-secondary/40 text-primary focus:ring-primary/40 accent-primary ${
-                                canDelete ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
-                              }`}
-                            />
-                            <span className="px-2.5 py-1 bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs font-bold rounded-lg uppercase">
-                              Grace Chance 8.3
-                            </span>
-                          </div>
-                          {getStatusBadge(req.status)}
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-foreground">Grace Chance Application</h3>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Submitted: {new Date(req.created_at).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          <strong>Incomplete Credits:</strong> {req.total_incomplete_credits} (
-                          {req.credit_percentage}%)
-                        </div>
-                        <div className="flex pt-2">
-                          <button
-                            onClick={() => handleDownloadPdf('grace', req.grace_id)}
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl hover:bg-secondary/80 transition"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Download Pre-filled PDF
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div
-                      key={`rec-${req.recorrection_id}`}
-                      className="bg-card border border-border rounded-2xl p-5 space-y-4 hover:shadow-lg transition-shadow"
-                    >
-                      <div className="flex justify-between items-start gap-2">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={studentSelection.isSelected(selKey)}
-                            disabled={!canDelete || isBulkDeletingSubmissions}
-                            onChange={() => studentSelection.toggle(selKey)}
-                            aria-label={`Select recorrection submission ${req.recorrection_id}`}
-                            title={
-                              canDelete
-                                ? 'Select submission'
-                                : 'Only pending requests can be deleted'
+                      <React.Fragment key={key}>
+                        {showSemester && (
+                          <tbody>
+                            <tr className="border-t border-border/60 bg-secondary/20">
+                              <th colSpan={6} className="px-4 py-2 text-xs font-semibold">
+                                {semester}
+                              </th>
+                            </tr>
+                          </tbody>
+                        )}
+                        <SwipeRow
+                          actionLayer={studentSubmissionsCard}
+                          enabled={canSelect}
+                          onSelect={() => studentSelection.toggle(key)}
+                          onDelete={() => handleDeleteSubmissions('student', key)}
+                          onPointerEnter={(event) => {
+                            if (subjectCount && event.pointerType !== 'touch') {
+                              setHoveredSubmission(key);
                             }
-                            className={`h-4 w-4 rounded border-border/80 bg-secondary/40 text-primary focus:ring-primary/40 accent-primary ${
-                              canDelete ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
-                            }`}
-                          />
-                          <span className="px-2.5 py-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-bold rounded-lg uppercase">
-                            Recorrection 8.6
-                          </span>
-                        </div>
-                        {getStatusBadge(req.status)}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-foreground line-clamp-1">{req.exam_name}</h3>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Submitted: {new Date(req.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        <strong>Subjects:</strong> {req.subjects?.length || 0} | Paid: Rs.{' '}
-                        {req.total_amount_paid}
-                      </div>
-                      <div className="flex gap-2 pt-2">
-                        <button
-                          onClick={() => handleDownloadPdf('recorrection', req.recorrection_id)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl hover:bg-secondary/80 transition"
+                          }}
+                          onPointerLeave={() =>
+                            setHoveredSubmission((current) => (current === key ? null : current))
+                          }
                         >
-                          <Download className="h-3.5 w-3.5" /> PDF
-                        </button>
-                        <button
-                          onClick={() => handleViewAttachment(req.receipt_url)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground text-xs font-semibold rounded-xl hover:bg-secondary/80 transition"
+                          <tr
+                            className={`border-t border-border/60 ${selected ? 'bg-primary/5' : 'hover:bg-secondary/10'}`}
+                          >
+                            <td className="px-4 py-3">
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                disabled={!canSelect}
+                                onChange={() => studentSelection.toggle(key)}
+                                aria-label={`Select submission ${id}`}
+                                className="size-4 accent-primary disabled:opacity-40"
+                              />
+                            </td>
+                            <th scope="row" className="min-w-44 px-4 py-3 font-semibold">
+                              <div className="max-w-[min(13rem,calc(100cqw-7rem))]">
+                                {submissionTitle}
+                              </div>
+                            </th>
+                            <td
+                              data-swipe-content
+                              className="min-w-36 px-4 py-3 text-xs text-muted-foreground"
+                            >
+                              {grace ? (
+                                `${req.total_incomplete_credits} incomplete credits (${req.credit_percentage}%)`
+                              ) : (
+                                <>
+                                  <div>
+                                    {subjectCount} {subjectCount === 1 ? 'subject' : 'subjects'}
+                                  </div>
+                                  {!medical && (
+                                    <div>
+                                      Rs. {Number(req.total_amount_paid).toLocaleString()} paid
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </td>
+                            <td
+                              data-swipe-content
+                              className="whitespace-nowrap px-4 py-3 text-muted-foreground"
+                            >
+                              {new Date(req.created_at).toLocaleDateString()}
+                            </td>
+                            <td data-swipe-content className="whitespace-nowrap px-4 py-3">
+                              {getStatusBadge(req.status)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div data-swipe-controls className="w-fit">
+                                <div className="flex translate-x-[var(--swipe-files-offset)] gap-2 whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold opacity-50"
+                                  >
+                                    <Download className="size-3.5" /> PDF
+                                  </button>
+                                  {!grace && attachment && (
+                                    <AttachmentPreview
+                                      filename={attachment}
+                                      label={medical ? 'Certificate' : 'Receipt'}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                          {subjectCount > 0 && (
+                            <tr id={subjectListId} aria-hidden={!showSubjects}>
+                              <td aria-hidden="true" className="bg-secondary/20 p-0" />
+                              <td colSpan={5} className="p-0">
+                                <div
+                                  className={`grid bg-secondary/20 motion-safe:transition-[grid-template-rows] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                    showSubjects
+                                      ? 'grid-rows-[1fr] motion-safe:duration-[420ms]'
+                                      : 'grid-rows-[0fr] motion-safe:duration-300'
+                                  }`}
+                                >
+                                  <div className="min-h-0 overflow-hidden">
+                                    <ul
+                                      className={`pb-2 pl-4 pr-4 text-xs motion-safe:transition-[transform,opacity] motion-safe:ease-out ${
+                                        showSubjects
+                                          ? 'opacity-100 motion-safe:translate-y-0 motion-safe:delay-75 motion-safe:duration-300'
+                                          : 'opacity-0 motion-safe:-translate-y-1 motion-safe:duration-150'
+                                      }`}
+                                    >
+                                      {subjects.map(({ code, name }, index) => (
+                                        <li
+                                          key={`${code}-${index}`}
+                                          className="relative flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 pl-5 before:pointer-events-none before:absolute before:left-0 before:top-0 before:h-full before:border-l before:border-primary/30 after:pointer-events-none after:absolute after:left-0 after:top-1/2 after:w-3 after:border-t after:border-primary/30 last:before:h-1/2"
+                                        >
+                                          {code && (
+                                            <span className="font-mono font-semibold">{code}</span>
+                                          )}
+                                          {name && (
+                                            <span className="text-muted-foreground">{name}</span>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </SwipeRow>
+                      </React.Fragment>
+                    );
+                  })}
+                  {visibleStudentRequests.length === 0 && (
+                    <tbody>
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-4 py-10 text-center text-sm text-muted-foreground"
                         >
-                          <Eye className="h-3.5 w-3.5" /> Receipt
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-                <ProgressiveLoadFooter
-                  loadedCount={visibleStudentReqCount}
-                  totalCount={totalStudentReqCount}
-                  isLoadingMore={hasMoreStudentReqs}
-                  hasMore={hasMoreStudentReqs}
-                  entityLabel="requests"
-                  className="col-span-full rounded-2xl border border-border/60"
-                />
+                          No{' '}
+                          {submissionTypes
+                            .find(({ value }) => value === submissionType)
+                            ?.label.toLowerCase()}{' '}
+                          submissions yet.
+                        </td>
+                      </tr>
+                    </tbody>
+                  )}
+                </table>
               </div>
+              <ProgressiveLoadFooter
+                loadedCount={visibleStudentReqCount}
+                totalCount={totalStudentReqCount}
+                isLoadingMore={hasMoreStudentReqs}
+                hasMore={hasMoreStudentReqs}
+                entityLabel="requests"
+              />
             </div>
           )}
         </div>
       )}
 
       {/* STUDENT: SUBMIT NEW REQUEST */}
-      {isStudent && activeTab === 'submit' && (
+      {isViewingNewRequest && (
+        <RubberSegment
+          {...formSegmentColors}
+          aria-label="Request form"
+          className="w-full sm:w-auto"
+          items={submissionTypes}
+          value={requestType}
+          onChange={setRequestType}
+        />
+      )}
+      {isViewingNewRequest && (
         <div className="bg-card border border-border rounded-2xl p-6 md:p-8 space-y-6">
-          <div>
-            <label className="block text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Select Form Type
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setRequestType('medical')}
-                className={`py-3 px-4 rounded-xl border text-sm font-bold transition ${
-                  requestType === 'medical'
-                    ? 'bg-primary/10 text-primary border-primary'
-                    : 'bg-secondary/35 border-border hover:bg-secondary/70 text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Form 8.2: Medical
-              </button>
-              <button
-                type="button"
-                onClick={() => setRequestType('grace')}
-                className={`py-3 px-4 rounded-xl border text-sm font-bold transition ${
-                  requestType === 'grace'
-                    ? 'bg-primary/10 text-primary border-primary'
-                    : 'bg-secondary/35 border-border hover:bg-secondary/70 text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Form 8.3: Grace Chance
-              </button>
-              <button
-                type="button"
-                onClick={() => setRequestType('recorrection')}
-                className={`py-3 px-4 rounded-xl border text-sm font-bold transition ${
-                  requestType === 'recorrection'
-                    ? 'bg-primary/10 text-primary border-primary'
-                    : 'bg-secondary/35 border-border hover:bg-secondary/70 text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Form 8.6: Recorrection
-              </button>
-            </div>
-          </div>
-
-          <hr className="border-border/60" />
-
           {/* 1. MEDICAL SUBMISSION FORM */}
           {requestType === 'medical' && (
-            <form onSubmit={handleMedicalSubmit} className="space-y-6">
-              <div>
-                <label className="block text-sm font-bold mb-2">04. Name of the Examination</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 2nd Year 1st Semester September/ October 2022"
-                  value={medExamName}
-                  onChange={(e) => setMedExamName(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-secondary/30 border border-border/80 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition"
-                  required
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="block text-sm font-bold">Details of missed exams</label>
-                  <button
-                    type="button"
-                    onClick={handleAddMedSubject}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-lg text-xs font-bold transition"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add Course Row
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {medSubjects.map((sub, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <input
-                        type="date"
-                        value={sub.date}
-                        onChange={(e) => handleMedSubjectChange(idx, 'date', e.target.value)}
-                        className="flex-1 px-3 py-2 bg-secondary/30 border border-border/80 rounded-lg text-xs"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="Course Code"
-                        value={sub.course_code}
-                        onChange={(e) => handleMedSubjectChange(idx, 'course_code', e.target.value)}
-                        className="w-28 px-3 py-2 bg-secondary/30 border border-border/80 rounded-lg text-xs font-mono uppercase"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="Course Title"
-                        value={sub.title}
-                        onChange={(e) => handleMedSubjectChange(idx, 'title', e.target.value)}
-                        className="flex-[2] px-3 py-2 bg-secondary/30 border border-border/80 rounded-lg text-xs"
-                        required
-                      />
-                      {medSubjects.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveMedSubject(idx)}
-                          className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <RequestForm
+              onSubmit={handleMedicalSubmit}
+              submitLabel="Submit Medical Certificate Form"
+              isSubmitting={submitMedicalMutation.isPending}
+              selectionComplete={medSubjects.length > 0 && !hasUnavailableMedicalSelection}
+            >
+              <MedicalExamPicker
+                options={medicalOptions}
+                selected={medSubjects}
+                onChange={setMedSubjects}
+                loading={isMedicalOptionsLoading}
+                failed={medicalOptionsFailed}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold mb-2">Upload Medical Certificate</label>
+                  <label htmlFor="medical-certificate" className="block text-sm font-bold mb-2">
+                    Upload Medical Certificate
+                  </label>
                   <div className="relative border-2 border-dashed border-border/80 rounded-xl p-4 text-center hover:bg-secondary/10 transition">
                     <input
+                      id="medical-certificate"
                       type="file"
                       accept=".pdf,image/*"
                       onChange={(e) => setMedCertFile(e.target.files?.[0] || null)}
@@ -942,11 +984,12 @@ export default function RequestsPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold mb-2">
+                  <label htmlFor="medical-letter" className="block text-sm font-bold mb-2">
                     Upload Request Letter (Optional)
                   </label>
                   <div className="relative border-2 border-dashed border-border/80 rounded-xl p-4 text-center hover:bg-secondary/10 transition">
                     <input
+                      id="medical-letter"
                       type="file"
                       accept=".pdf,image/*"
                       onChange={(e) => setMedLetterFile(e.target.files?.[0] || null)}
@@ -965,22 +1008,16 @@ export default function RequestsPortalPage() {
                   </div>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                disabled={submitMedicalMutation.isPending}
-                className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/95 transition shadow-lg shadow-primary/10"
-              >
-                {submitMedicalMutation.isPending
-                  ? 'Submitting Form...'
-                  : 'Submit Medical Certificate Form'}
-              </button>
-            </form>
+            </RequestForm>
           )}
 
           {/* 2. GRACE CHANCE FORM */}
           {requestType === 'grace' && (
-            <form onSubmit={handleGraceSubmit} className="space-y-6">
+            <RequestForm
+              onSubmit={handleGraceSubmit}
+              submitLabel="Submit Grace Chance Application"
+              isSubmitting={submitGraceMutation.isPending}
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-bold mb-2">Date of Registration</label>
@@ -1093,6 +1130,7 @@ export default function RequestsPortalPage() {
                 <div className="space-y-4">
                   {graceIncompleteSubjects.map((sub, idx) => (
                     <div
+                      data-list-item
                       key={idx}
                       className="p-4 bg-secondary/15 border border-border/60 rounded-xl space-y-3"
                     >
@@ -1245,22 +1283,16 @@ export default function RequestsPortalPage() {
                   </label>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                disabled={submitGraceMutation.isPending}
-                className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/95 transition shadow-lg shadow-primary/10"
-              >
-                {submitGraceMutation.isPending
-                  ? 'Submitting Form...'
-                  : 'Submit Grace Chance Application'}
-              </button>
-            </form>
+            </RequestForm>
           )}
 
           {/* 3. RECORRECTION FORM */}
           {requestType === 'recorrection' && (
-            <form onSubmit={handleRecorrectionSubmit} className="space-y-6">
+            <RequestForm
+              onSubmit={handleRecorrectionSubmit}
+              submitLabel="Submit Verification Form"
+              isSubmitting={submitRecorrectionMutation.isPending}
+            >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
                   <label className="block text-sm font-bold mb-2">Name of the Examination</label>
@@ -1310,7 +1342,7 @@ export default function RequestsPortalPage() {
 
                 <div className="space-y-3">
                   {recSubjects.map((sub, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
+                    <div data-list-item key={idx} className="flex gap-2 items-center">
                       <select
                         value={sub.exam_type}
                         onChange={(e) => handleRecSubjectChange(idx, 'exam_type', e.target.value)}
@@ -1402,17 +1434,7 @@ export default function RequestsPortalPage() {
                   </div>
                 </div>
               </div>
-
-              <button
-                type="submit"
-                disabled={submitRecorrectionMutation.isPending}
-                className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/95 transition shadow-lg shadow-primary/10"
-              >
-                {submitRecorrectionMutation.isPending
-                  ? 'Submitting Form...'
-                  : 'Submit Verification Form'}
-              </button>
-            </form>
+            </RequestForm>
           )}
         </div>
       )}
@@ -1422,8 +1444,7 @@ export default function RequestsPortalPage() {
         <div className="space-y-6">
           {isStaffLoading ? (
             <div className="text-center py-20 text-muted-foreground">
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent inline-block mr-2"></span>
-              Loading student requests panel...
+              <LatticeLoader />
             </div>
           ) : !staffSubmissions ||
             (staffSubmissions.medicals.length === 0 &&
@@ -1442,7 +1463,7 @@ export default function RequestsPortalPage() {
                   <BulkDeleteButton
                     count={staffSelection.selectedCount}
                     isDeleting={isBulkDeletingSubmissions}
-                    onClick={() => handleBulkDeleteSubmissions('staff')}
+                    onClick={() => handleDeleteSubmissions('staff')}
                   />
                 </div>
               )}
@@ -1472,56 +1493,70 @@ export default function RequestsPortalPage() {
                     {visibleStaffSubmissions.map(({ _reqType, req }, idx: number) => {
                       const selKey = getRequestSelectionKey({ _reqType, req });
                       if (_reqType === 'medical') {
+                        const semester = medicalSemesterLabel(req);
+                        const previous = visibleStaffSubmissions[idx - 1];
                         return (
-                          <tr
-                            key={`med-${req.medical_id}`}
-                            className="hover:bg-secondary/10 transition-colors"
-                          >
-                            <td className="px-4 py-4.5 text-center">
-                              <input
-                                type="checkbox"
-                                checked={staffSelection.isSelected(selKey)}
-                                disabled={isBulkDeletingSubmissions}
-                                onChange={() => staffSelection.toggle(selKey)}
-                                aria-label={`Select medical submission ${req.medical_id}`}
-                                className="h-4 w-4 rounded border-border/80 bg-secondary/40 text-primary focus:ring-primary/40 cursor-pointer accent-primary"
-                              />
-                            </td>
-                            <td className="px-4 py-4.5 text-center font-mono text-muted-foreground font-bold text-xs">
-                              {idx + 1}
-                            </td>
-                            <td className="px-6 py-4.5">
-                              <div className="font-bold text-foreground">
-                                {req.student?.user?.full_name}
-                              </div>
-                              <div className="text-xs text-muted-foreground font-mono">
-                                {req.student?.registration_number}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4.5">
-                              <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-bold rounded">
-                                Medical Form 8.2
-                              </span>
-                            </td>
-                            <td className="px-6 py-4.5 text-xs text-muted-foreground max-w-xs truncate">
-                              {req.exam_name}
-                            </td>
-                            <td className="px-6 py-4.5 text-xs text-muted-foreground">
-                              {new Date(req.created_at).toLocaleDateString()}
-                            </td>
-                            <td className="px-6 py-4.5">{getStatusBadge(req.status)}</td>
-                            <td className="px-6 py-4.5 text-right space-x-2">
-                              <button
-                                onClick={() => {
-                                  setSelectedRequest(req);
-                                  setSelectedRequestType('medical');
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-lg text-xs font-bold transition"
-                              >
-                                <Eye className="h-3.5 w-3.5" /> Review
-                              </button>
-                            </td>
-                          </tr>
+                          <React.Fragment key={`med-${req.medical_id}`}>
+                            {(!previous ||
+                              previous._reqType !== 'medical' ||
+                              medicalSemesterLabel(previous.req) !== semester) && (
+                              <tr className="bg-secondary/25">
+                                <th
+                                  colSpan={8}
+                                  scope="colgroup"
+                                  className="px-6 py-2 text-left text-xs font-bold"
+                                >
+                                  Medical submissions · {semester}
+                                </th>
+                              </tr>
+                            )}
+                            <tr className="hover:bg-secondary/10 transition-colors">
+                              <td className="px-4 py-4.5 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={staffSelection.isSelected(selKey)}
+                                  disabled={isBulkDeletingSubmissions}
+                                  onChange={() => staffSelection.toggle(selKey)}
+                                  aria-label={`Select medical submission ${req.medical_id}`}
+                                  className="h-4 w-4 rounded border-border/80 bg-secondary/40 text-primary focus:ring-primary/40 cursor-pointer accent-primary"
+                                />
+                              </td>
+                              <td className="px-4 py-4.5 text-center font-mono text-muted-foreground font-bold text-xs">
+                                {idx + 1}
+                              </td>
+                              <td className="px-6 py-4.5">
+                                <div className="font-bold text-foreground">
+                                  {req.student?.user?.full_name}
+                                </div>
+                                <div className="text-xs text-muted-foreground font-mono">
+                                  {req.student?.registration_number}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4.5">
+                                <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-bold rounded">
+                                  Medical Form 8.2
+                                </span>
+                              </td>
+                              <td className="px-6 py-4.5 text-xs text-muted-foreground max-w-xs truncate">
+                                {req.exam_name}
+                              </td>
+                              <td className="px-6 py-4.5 text-xs text-muted-foreground">
+                                {new Date(req.created_at).toLocaleDateString()}
+                              </td>
+                              <td className="px-6 py-4.5">{getStatusBadge(req.status)}</td>
+                              <td className="px-6 py-4.5 text-right space-x-2">
+                                <button
+                                  onClick={() => {
+                                    setSelectedRequest(req);
+                                    setSelectedRequestType('medical');
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-lg text-xs font-bold transition"
+                                >
+                                  <Eye className="h-3.5 w-3.5" /> Review
+                                </button>
+                              </td>
+                            </tr>
+                          </React.Fragment>
                         );
                       }
                       if (_reqType === 'grace') {

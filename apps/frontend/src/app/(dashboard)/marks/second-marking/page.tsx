@@ -1,5 +1,6 @@
 'use client';
 
+import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiClient } from '../../../../lib/api-client';
@@ -245,10 +246,7 @@ function SecondMarkingContent() {
   if (isLoading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 space-y-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-sm font-semibold text-muted-foreground">
-          Verifying magic token & loading course evaluation data...
-        </p>
+        <LatticeLoader />
       </div>
     );
   }
@@ -465,7 +463,7 @@ export default function SecondMarkingPortalPage() {
     <Suspense
       fallback={
         <div className="min-h-[50vh] flex items-center justify-center p-6">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <LatticeLoader />
         </div>
       }
     >

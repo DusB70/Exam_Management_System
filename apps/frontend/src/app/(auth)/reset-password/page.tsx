@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -195,13 +196,7 @@ export default function ResetPasswordPage() {
         <div className="absolute -top-[40%] -left-[20%] h-[80%] w-[60%] rounded-full bg-primary/20 blur-[120px]" />
         <div className="absolute -bottom-[40%] -right-[20%] h-[80%] w-[60%] rounded-full bg-rose-600/10 blur-[120px]" />
       </div>
-      <Suspense
-        fallback={
-          <div className="w-full max-w-md space-y-8 bg-card/40 backdrop-blur-md border border-border/60 p-8 rounded-3xl shadow-2xl flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
-          </div>
-        }
-      >
+      <Suspense fallback={<LoadingScreen />}>
         <ResetPasswordForm />
       </Suspense>
     </main>

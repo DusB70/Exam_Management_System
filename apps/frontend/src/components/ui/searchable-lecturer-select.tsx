@@ -189,7 +189,7 @@ export default function SearchableLecturerSelect({
               </div>
             ) : (
               filteredGroups.map(([deptName, lecs]) => (
-                <div key={deptName} className="pt-1.5 pb-1">
+                <div data-list-item key={deptName} className="pt-1.5 pb-1">
                   <div className="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider bg-secondary/15 rounded-md mb-1">
                     {deptName}
                   </div>
@@ -202,6 +202,7 @@ export default function SearchableLecturerSelect({
                       );
                       return (
                         <div
+                          data-list-item
                           key={lec.lecturer_id}
                           onClick={() => {
                             onChange(String(lec.lecturer_id), lec);

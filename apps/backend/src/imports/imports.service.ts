@@ -5,6 +5,12 @@ import { XlsxParserService } from './xlsx-parser.service';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as XLSX from 'xlsx';
+import {
+  ACADEMIC_IMPORT_HEADERS,
+  getStudentImportProfileErrors,
+  parseEnrollmentDate,
+  parseGpaStatus,
+} from '@ems/shared';
 
 @Injectable()
 export class ImportsService {
@@ -14,7 +20,11 @@ export class ImportsService {
     private readonly xlsxParser: XlsxParserService,
   ) {}
 
-  private getCaseInsensitiveValue(row: Record<string, any>, possibleKeys: string[]): string {
+  private getCaseInsensitiveValue(
+    row: Record<string, any>,
+    possibleKeys: string[],
+    allowPartialMatch = true,
+  ): string {
     const rowKeys = Object.keys(row);
     // 1. Direct match with standard cleanup
     for (const pKey of possibleKeys) {
@@ -56,6 +66,8 @@ export class ImportsService {
       }
     }
 
+    if (!allowPartialMatch) return '';
+
     // 3. Fallback partial/substring match
     for (const pKey of possibleKeys) {
       const cleanPKey = pKey
@@ -68,7 +80,10 @@ export class ImportsService {
           .toLowerCase()
           .replace(/\(.*?\)/g, '')
           .replace(/[\s_\-.:]/g, '');
-        return cleanRk.includes(cleanPKey) || cleanPKey.includes(cleanRk);
+        return (
+          !ACADEMIC_IMPORT_HEADERS.includes(cleanRk) &&
+          (cleanRk.includes(cleanPKey) || cleanPKey.includes(cleanRk))
+        );
       });
       if (
         foundKey &&
@@ -180,6 +195,17 @@ export class ImportsService {
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
           const rowNum = i + 2; // Row number in sheet (1-based, plus header)
+          const universityEmail = this.getCaseInsensitiveValue(row, ['universityEmail'], false);
+          const rawEnrollmentDate = this.getCaseInsensitiveValue(row, ['enrollmentDate'], false);
+          const enrollmentDate = parseEnrollmentDate(rawEnrollmentDate);
+          const academicProfileErrors = getStudentImportProfileErrors(
+            universityEmail,
+            rawEnrollmentDate,
+            enrollmentDate,
+          );
+          if (academicProfileErrors.length) {
+            throw new BadRequestException(`Row ${rowNum}: ${academicProfileErrors.join(' ')}`);
+          }
 
           const nameWithInitials = this.getCaseInsensitiveValue(row, [
             'namewithinitials',
@@ -376,6 +402,8 @@ export class ImportsService {
               degree_id: degree.degree_id,
               specialization_id: specializationId,
               batch: (academicYear || batchVal || '21/22').trim(),
+              university_email: universityEmail || null,
+              enrollment_date: enrollmentDate ? new Date(enrollmentDate) : null,
             },
           });
 
@@ -651,6 +679,7 @@ export class ImportsService {
       courseCode: string;
       courseName: string;
       creditValue: string;
+      gpaStatus: string;
       semester: string;
       department: string;
       degree: string;
@@ -663,6 +692,7 @@ export class ImportsService {
         courseCode: string;
         courseName: string;
         credits: number;
+        isGpa: boolean;
         semester: string;
         departmentId: number;
         specializationId: number | null;
@@ -679,6 +709,10 @@ export class ImportsService {
 
       const rowErrors: string[] = [];
       const rowIndex = index + 2;
+
+      const rawGpaStatus = this.getCaseInsensitiveValue(row, ['gpaStatus', 'isGpa'], false);
+      const gpaStatus = parseGpaStatus(rawGpaStatus);
+      if (!gpaStatus) rowErrors.push('GPA Status must be GPA or Non-GPA.');
 
       const courseCode = this.getCaseInsensitiveValue(row, [
         'coursecode',
@@ -950,6 +984,7 @@ export class ImportsService {
         courseCode: cleanCode || courseCode,
         courseName,
         creditValue,
+        gpaStatus: gpaStatus || rawGpaStatus,
         semester: cleanSemester || semester,
         department: departmentCode,
         degree: degreeCodesRaw,
@@ -964,6 +999,7 @@ export class ImportsService {
                 courseCode: cleanCode,
                 courseName: courseName.trim(),
                 credits,
+                isGpa: gpaStatus === 'GPA',
                 semester: cleanSemester,
                 departmentId,
                 specializationId,
@@ -1042,6 +1078,7 @@ export class ImportsService {
                 course_code: c.courseCode,
                 course_name: c.courseName,
                 credit_value: new Prisma.Decimal(c.credits),
+                is_gpa: c.isGpa,
                 department_id: c.departmentId,
                 specialization_id: c.specializationId,
                 semester: c.semester,
@@ -1169,6 +1206,7 @@ export class ImportsService {
       'courseCode',
       'courseName',
       'creditValue',
+      'gpaStatus',
       'semester',
       'department',
       'degree',
@@ -1278,6 +1316,8 @@ export class ImportsService {
       'email',
       'nicNo',
       'dateOfBirth',
+      'enrollmentDate',
+      'universityEmail',
       'phoneNumber',
       'address',
       'indexNumber',
@@ -1407,6 +1447,16 @@ export class ImportsService {
     rows.forEach((row, index) => {
       const rowErrors: string[] = [];
       const rowIndex = index + 2;
+
+      const universityEmail = this.getCaseInsensitiveValue(row, ['universityEmail'], false);
+      const rawEnrollmentDate = this.getCaseInsensitiveValue(row, ['enrollmentDate'], false);
+      const enrollmentDate = parseEnrollmentDate(rawEnrollmentDate);
+      const academicProfileErrors = getStudentImportProfileErrors(
+        universityEmail,
+        rawEnrollmentDate,
+        enrollmentDate,
+      );
+      rowErrors.push(...academicProfileErrors);
 
       const nameWithInitials = this.getCaseInsensitiveValue(row, [
         'namewithinitials',
@@ -1586,6 +1636,8 @@ export class ImportsService {
         address,
         indexNumber,
         registrationNumber,
+        enrollmentDate: enrollmentDate || rawEnrollmentDate,
+        universityEmail,
         enrollmentYear: (academicYear || batchVal || '21/22').trim(),
         enrolledDegree: degreeCode,
         errors: rowErrors,
