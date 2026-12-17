@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { UserRole } from '@ems/shared';
 import { apiClient } from '../../../lib/api-client';
@@ -21,11 +21,10 @@ import {
   EyeOff,
 } from 'lucide-react';
 
-const DEVELOPMENT_USERS = [
+const ACCOUNT_SHORTCUTS = [
   {
     role: UserRole.STUDENT,
     email: 'student@ems.com',
-    password: 'StudentPassword123',
     title: 'Demo Student',
     desc: 'Register for courses & check grades.',
     icon: GraduationCap,
@@ -35,8 +34,7 @@ const DEVELOPMENT_USERS = [
   },
   {
     role: UserRole.LECTURER,
-    email: 'thanushanga@gmail.com',
-    password: 'LecturerPassword123',
+    email: 'lecturer@ems.com',
     title: 'Demo Lecturer',
     desc: 'Manage courses, submit marks.',
     icon: BookOpen,
@@ -47,7 +45,6 @@ const DEVELOPMENT_USERS = [
   {
     role: UserRole.EXAM_DIVISION_STAFF,
     email: 'staff@ems.com',
-    password: 'StaffPassword123',
     title: 'Exam Staff',
     desc: 'Publish results, view stats.',
     icon: Users,
@@ -58,7 +55,6 @@ const DEVELOPMENT_USERS = [
   {
     role: UserRole.ADMINISTRATOR,
     email: 'admin@ems.com',
-    password: 'AdminPassword123',
     title: 'Administrator',
     desc: 'Manage users, view audit logs.',
     icon: Shield,
@@ -74,7 +70,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [signingInRole, setSigningInRole] = useState<string | null>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
 
   const setUser = useAuthStore((state) => state.setUser);
   const router = useRouter();
@@ -104,29 +100,12 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickLogin = async (userConfig: (typeof DEVELOPMENT_USERS)[0]) => {
+  const selectAccount = (email: string) => {
+    setEmail(email);
+    setPassword('');
+    setShowPassword(false);
     setError(null);
-    setSigningInRole(userConfig.role);
-
-    try {
-      const response = await apiClient.post('/auth/login', {
-        email: userConfig.email,
-        password: userConfig.password,
-      });
-      if (response.data?.success && response.data?.user) {
-        setUser(response.data.user);
-        router.replace('/dashboard');
-      } else {
-        setError(response.data?.message || 'Login failed');
-      }
-    } catch (err) {
-      const axiosError = err as AxiosError<ApiResponse>;
-      setError(
-        axiosError.response?.data?.message || 'Connection failed. Ensure the server is online.',
-      );
-    } finally {
-      setSigningInRole(null);
-    }
+    passwordInput.current?.focus();
   };
 
   return (
@@ -153,7 +132,7 @@ export default function LoginPage() {
             Welcome to FOT EMS Portal
           </h2>
           <p className="text-muted-foreground text-sm max-w-md mx-auto">
-            Log in with your academic credentials or use a quick developer bypass profile below.
+            Sign in with your EMS email and password.
           </p>
         </div>
 
@@ -194,6 +173,7 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     placeholder="••••••••"
+                    ref={passwordInput}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-10 py-3 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
@@ -217,7 +197,7 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || !!signingInRole}
+                disabled={isSubmitting}
                 className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/95 transition text-sm flex items-center justify-center gap-2 shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed mt-6 cursor-pointer"
               >
                 {isSubmitting ? (
@@ -237,29 +217,26 @@ export default function LoginPage() {
             <div className="h-full w-[1px] bg-border/40" />
           </div>
 
-          {/* Right Column: Developer Bypass Cards */}
+          {/* Right Column: Account Shortcuts */}
           <div className="lg:col-span-6 space-y-4 flex flex-col justify-center">
-            <h3 className="text-xl font-bold text-foreground">Developer Quick Bypass</h3>
+            <h3 className="text-xl font-bold text-foreground">Account Shortcuts</h3>
             <p className="text-xs text-muted-foreground">
-              Bypass typing credentials. Click any profile to log in immediately during development.
+              Select an account to fill in its email, then enter its password.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {DEVELOPMENT_USERS.map((roleConfig) => {
+              {ACCOUNT_SHORTCUTS.map((roleConfig) => {
                 const Icon = roleConfig.icon;
-                const isCurrentSigning = signingInRole === roleConfig.role;
 
                 return (
                   <button
                     data-list-item
                     key={roleConfig.role}
                     type="button"
-                    onClick={() => !signingInRole && !isSubmitting && handleQuickLogin(roleConfig)}
-                    disabled={!!signingInRole || isSubmitting}
+                    onClick={() => selectAccount(roleConfig.email)}
+                    disabled={isSubmitting}
                     className={`relative flex flex-col justify-between text-left p-5 bg-card/40 border rounded-3xl transition-all duration-300 backdrop-blur-md shadow-md group hover:scale-[1.02] active:scale-[0.98] ${roleConfig.color} ${
-                      signingInRole || isSubmitting
-                        ? 'opacity-50 cursor-not-allowed'
-                        : 'cursor-pointer'
+                      isSubmitting ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                     }`}
                   >
                     <div className="space-y-3 w-full">
@@ -281,13 +258,9 @@ export default function LoginPage() {
 
                     <div className="mt-4 flex items-center justify-between w-full border-t border-border/40 pt-3 text-[10px] font-semibold">
                       <span className="text-muted-foreground/80 group-hover:text-foreground transition-colors">
-                        {isCurrentSigning ? 'Connecting...' : 'Quick Login'}
+                        Select Account
                       </span>
-                      {isCurrentSigning ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                      ) : (
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-                      )}
+                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </div>
                   </button>
                 );
