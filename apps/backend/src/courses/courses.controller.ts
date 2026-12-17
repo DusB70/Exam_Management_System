@@ -144,8 +144,23 @@ export class CoursesController {
 
   @Get('hod/assignments')
   @Roles(UserRole.LECTURER)
-  async hodAssignmentOptions(@GetUser('id') userId: number) {
-    return { success: true, data: await this.coursesService.hodAssignmentOptions(userId) };
+  async hodAssignmentCourses(
+    @GetUser('id') userId: number,
+    @Query('page') page = '1',
+    @Query('limit') limit = '50',
+  ) {
+    const data = await this.coursesService.hodAssignmentCourses(
+      userId,
+      Math.max(1, parseInt(page, 10) || 1),
+      Math.min(100, Math.max(1, parseInt(limit, 10) || 50)),
+    );
+    return { success: true, data };
+  }
+
+  @Get('hod/lecturers')
+  @Roles(UserRole.LECTURER)
+  async hodAssignmentLecturers(@GetUser('id') userId: number) {
+    return { success: true, data: await this.coursesService.hodAssignmentLecturers(userId) };
   }
 
   @Get(':id')
@@ -222,12 +237,16 @@ export class CoursesController {
   }
 
   @Delete(':id/lecturers/:lecturerId')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF, UserRole.LECTURER)
   async removeLecturer(
     @Param('id', ParseIntPipe) courseId: number,
     @Param('lecturerId', ParseIntPipe) lecturerId: number,
     @GetUser('id') executorId: number,
+    @GetUser('role') role: UserRole,
   ) {
+    if (role === UserRole.LECTURER) {
+      await this.coursesService.checkAssignmentDepartment(executorId, courseId);
+    }
     await this.coursesService.removeLecturer(courseId, lecturerId, executorId);
     return {
       success: true,
@@ -255,12 +274,16 @@ export class CoursesController {
   }
 
   @Delete(':id/lecturers/external/:externalId')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF, UserRole.LECTURER)
   async removeExternalLecturer(
     @Param('id', ParseIntPipe) courseId: number,
     @Param('externalId') externalId: string,
     @GetUser('id') executorId: number,
+    @GetUser('role') role: UserRole,
   ) {
+    if (role === UserRole.LECTURER) {
+      await this.coursesService.checkAssignmentDepartment(executorId, courseId);
+    }
     await this.coursesService.removeExternalLecturer(courseId, externalId, executorId);
     return {
       success: true,
@@ -307,12 +330,16 @@ export class CoursesController {
   }
 
   @Put(':id/markers')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.EXAM_DIVISION_STAFF, UserRole.LECTURER)
   async assignCourseMarkers(
     @Param('id', ParseIntPipe) courseId: number,
     @Body() dto: AssignMarkersDto,
     @GetUser('id') executorId: number,
+    @GetUser('role') role: UserRole,
   ) {
+    if (role === UserRole.LECTURER) {
+      await this.coursesService.checkAssignmentDepartment(executorId, courseId);
+    }
     const course = await this.coursesService.assignCourseMarkers(courseId, dto, executorId);
     return {
       success: true,

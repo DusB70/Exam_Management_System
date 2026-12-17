@@ -186,7 +186,7 @@ export default function CoursesManagementPage() {
   const { user } = useAuthStore();
   const toast = useToast();
   const confirm = useConfirm();
-  const [activeTab, setActiveTab] = useState<'courses' | 'lecturers'>('courses');
+  const [staffTab, setActiveTab] = useState<'courses' | 'lecturers'>('courses');
 
   // Filters State for Courses Catalog
   const [courseSearch, setCourseSearch] = useState('');
@@ -220,6 +220,10 @@ export default function CoursesManagementPage() {
   const isAdminOrStaff =
     user?.role === UserRole.ADMINISTRATOR || user?.role === UserRole.EXAM_DIVISION_STAFF;
 
+  const isDepartmentHead = user?.role === UserRole.LECTURER && user.isHead;
+  const canAllocate = isAdminOrStaff || isDepartmentHead;
+  const activeTab = isDepartmentHead ? 'lecturers' : staffTab;
+
   // Bulk selection states for Courses
   const [isBulkDeletingCourses, setIsBulkDeletingCourses] = useState(false);
   const courseSelection = useBulkSelection<number>();
@@ -231,13 +235,19 @@ export default function CoursesManagementPage() {
   });
 
   // Fetch Lecturers for Assignments
-  const { data: lecturersList = [], refetch: refetchLecturers } = useQuery({
-    queryKey: ['lecturers-list-assignment'],
+  const {
+    data: lecturersList = [],
+    isError: isLecturerListError,
+    refetch: refetchLecturers,
+  } = useQuery({
+    queryKey: ['lecturers-list-assignment', user?.id, isDepartmentHead],
     queryFn: async () => {
-      const response = await apiClient.get('/lecturers');
+      const response = await apiClient.get(
+        isDepartmentHead ? '/courses/hod/lecturers' : '/lecturers',
+      );
       return response.data?.data || [];
     },
-    enabled: activeTab === 'lecturers' || markerDialogOpen,
+    enabled: !!canAllocate && (activeTab === 'lecturers' || markerDialogOpen),
   });
 
   const getCourseKey = useCallback((c: any) => c.course_id, []);
@@ -247,20 +257,24 @@ export default function CoursesManagementPage() {
     items: allocationCourses,
     total: totalAllocationCourses,
     isLoading: isAllocationCoursesLoading,
+    isError: isAllocationError,
     isFetchingNextPage: isFetchingNextAllocPage,
     hasNextPage: hasNextAllocPage,
     isFetchNextPageError: isAllocNextError,
     fetchNextPage: fetchNextAllocPage,
     refetch: refetchAllocationCourses,
   } = useProgressiveInfiniteQuery<any>({
-    queryKey: ['courses-allocations-all'],
+    queryKey: ['courses-allocations-all', user?.id, isDepartmentHead],
     queryFn: async (page, limit) => {
-      const response = await apiClient.get('/courses', {
-        params: { page, limit },
-      });
+      const response = await apiClient.get(
+        isDepartmentHead ? '/courses/hod/assignments' : '/courses',
+        {
+          params: { page, limit },
+        },
+      );
       return response.data?.data;
     },
-    enabled: activeTab === 'lecturers',
+    enabled: !!canAllocate && activeTab === 'lecturers',
     getItemKey: getCourseKey,
   });
 
@@ -285,6 +299,7 @@ export default function CoursesManagementPage() {
     fetchNextPage: fetchNextCoursesPage,
     refetch: refetchCourses,
   } = useProgressiveInfiniteQuery<any>({
+    enabled: !!user && !isDepartmentHead,
     queryKey: ['courses', courseSearch, deptFilter, semesterFilter, degreeFilter, statusFilter],
     queryFn: async (page, limit) => {
       const params: any = {
@@ -303,8 +318,7 @@ export default function CoursesManagementPage() {
   });
 
   const filteredAllocCourses = useMemo(() => {
-    const rawAllocCourses = allocationCourses.length > 0 ? allocationCourses : courses;
-    return rawAllocCourses.filter((c: any) => {
+    return allocationCourses.filter((c: any) => {
       if (allocSemesterFilter !== 'ALL' && c.semester !== allocSemesterFilter) {
         return false;
       }
@@ -342,7 +356,7 @@ export default function CoursesManagementPage() {
       }
       return true;
     });
-  }, [allocationCourses, courses, allocSemesterFilter, allocDeptFilter, allocSearch]);
+  }, [allocationCourses, allocSemesterFilter, allocDeptFilter, allocSearch]);
 
   const {
     visibleItems: visibleAllocCourses,
@@ -454,30 +468,32 @@ export default function CoursesManagementPage() {
         </div>
 
         {/* Tabs Control */}
-        <div className="flex border-b border-border/60 gap-8 text-sm font-semibold">
-          <button
-            onClick={() => setActiveTab('courses')}
-            className={`pb-3 transition flex items-center gap-2 relative cursor-pointer ${
-              activeTab === 'courses'
-                ? 'text-primary border-b-2 border-primary font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <BookOpen className="h-4 w-4" /> Course Catalog ({totalCourses})
-          </button>
-          {isAdminOrStaff && (
+        {!isDepartmentHead && (
+          <div className="flex border-b border-border/60 gap-8 text-sm font-semibold">
             <button
-              onClick={() => setActiveTab('lecturers')}
+              onClick={() => setActiveTab('courses')}
               className={`pb-3 transition flex items-center gap-2 relative cursor-pointer ${
-                activeTab === 'lecturers'
+                activeTab === 'courses'
                   ? 'text-primary border-b-2 border-primary font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <UserCheck className="h-4 w-4" /> Lecturer & Examiner Allocations
+              <BookOpen className="h-4 w-4" /> Course Catalog ({totalCourses})
             </button>
-          )}
-        </div>
+            {isAdminOrStaff && (
+              <button
+                onClick={() => setActiveTab('lecturers')}
+                className={`pb-3 transition flex items-center gap-2 relative cursor-pointer ${
+                  activeTab === 'lecturers'
+                    ? 'text-primary border-b-2 border-primary font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <UserCheck className="h-4 w-4" /> Lecturer & Examiner Allocations
+              </button>
+            )}
+          </div>
+        )}
 
         {/* ========================================== */}
         {/* TAB 1: COURSES CATALOG (ORDERED BY SEMESTER) */}
@@ -824,7 +840,7 @@ export default function CoursesManagementPage() {
         {/* ========================================== */}
         {/* TAB 2: LECTURER & EXAMINER ALLOCATIONS */}
         {/* ========================================== */}
-        {activeTab === 'lecturers' && isAdminOrStaff && (
+        {activeTab === 'lecturers' && canAllocate && (
           <div className="space-y-4 animate-tabSwipeUp">
             {/* Filter & Search Bar (Same UI layout as Exam Console) */}
             <div className="bg-card/40 border border-border/80 p-4 rounded-2xl flex flex-wrap items-center gap-4 shadow-sm backdrop-blur-md">
@@ -928,6 +944,18 @@ export default function CoursesManagementPage() {
                           <span className="inline-flex items-center gap-2">
                             <LatticeLoader />
                           </span>
+                        </td>
+                      </tr>
+                    ) : isAllocationError && !isAllocNextError ? (
+                      <tr>
+                        <td colSpan={9} className="py-12 text-center">
+                          <p role="alert">Unable to load lecturer and examiner allocations.</p>
+                          <button
+                            className="mt-2 text-primary underline"
+                            onClick={() => refetchAllocationCourses()}
+                          >
+                            Retry
+                          </button>
                         </td>
                       </tr>
                     ) : filteredAllocCourses.length === 0 ? (
@@ -1170,6 +1198,15 @@ export default function CoursesManagementPage() {
         )}
       </div>
 
+      {canAllocate && activeTab === 'lecturers' && isLecturerListError && (
+        <p role="alert" className="text-sm text-destructive">
+          Unable to load lecturers.{' '}
+          <button className="underline" onClick={() => refetchLecturers()}>
+            Retry
+          </button>
+        </p>
+      )}
+
       {/* Dialogs rendered outside animated page containers so fixed overlays anchor to viewport */}
       <CourseDialog
         open={courseDialogOpen}
@@ -1200,6 +1237,7 @@ export default function CoursesManagementPage() {
           courseId={assignmentCourse.course_id}
           courseCode={assignmentCourse.course_code}
           courseName={assignmentCourse.course_name}
+          departmentHeadLecturers={isDepartmentHead ? lecturersList : undefined}
         />
       )}
 

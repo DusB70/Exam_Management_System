@@ -73,7 +73,7 @@ export default function LecturerAssignmentDialog({
       toast.success('Internal lecturer assigned to course module.');
       refetchCourse();
       queryClient.invalidateQueries({ queryKey: ['courses'] });
-      queryClient.invalidateQueries({ queryKey: ['courses-allocation-list'] });
+      queryClient.invalidateQueries({ queryKey: ['courses-allocations-all'] });
     },
     onError: (err: AxiosError<ApiResponse>) => {
       const msg = err.response?.data?.message || 'Failed to assign lecturer';
@@ -94,7 +94,7 @@ export default function LecturerAssignmentDialog({
       toast.success('Outside faculty lecturer assigned to course module.');
       refetchCourse();
       queryClient.invalidateQueries({ queryKey: ['courses'] });
-      queryClient.invalidateQueries({ queryKey: ['courses-allocation-list'] });
+      queryClient.invalidateQueries({ queryKey: ['courses-allocations-all'] });
     },
     onError: (err: AxiosError<ApiResponse>) => {
       const msg = err.response?.data?.message || 'Failed to assign external lecturer';
@@ -113,7 +113,7 @@ export default function LecturerAssignmentDialog({
       toast.success('Lecturer removed from course module.');
       refetchCourse();
       queryClient.invalidateQueries({ queryKey: ['courses'] });
-      queryClient.invalidateQueries({ queryKey: ['courses-allocation-list'] });
+      queryClient.invalidateQueries({ queryKey: ['courses-allocations-all'] });
     },
     onError: (err: AxiosError<ApiResponse>) => {
       const msg = err.response?.data?.message || 'Failed to remove lecturer';
@@ -132,7 +132,7 @@ export default function LecturerAssignmentDialog({
       toast.success('Outside lecturer removed from course module.');
       refetchCourse();
       queryClient.invalidateQueries({ queryKey: ['courses'] });
-      queryClient.invalidateQueries({ queryKey: ['courses-allocation-list'] });
+      queryClient.invalidateQueries({ queryKey: ['courses-allocations-all'] });
     },
     onError: (err: AxiosError<ApiResponse>) => {
       const msg = err.response?.data?.message || 'Failed to remove external lecturer';
@@ -390,7 +390,6 @@ export default function LecturerAssignmentDialog({
                             removeMutation.mutate(cl.lecturer_id);
                           }
                         }}
-                        hidden={!!departmentHeadLecturers}
                         disabled={removeMutation.isPending}
                         className="p-2 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 shrink-0 cursor-pointer"
                         title="Remove assignment"
@@ -442,7 +441,6 @@ export default function LecturerAssignmentDialog({
                           removeExternalMutation.mutate(el.id);
                         }
                       }}
-                      hidden={!!departmentHeadLecturers}
                       disabled={removeExternalMutation.isPending}
                       className="p-2 hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition disabled:opacity-50 shrink-0 cursor-pointer"
                       title="Remove outside lecturer"
