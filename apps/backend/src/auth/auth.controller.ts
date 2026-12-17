@@ -12,22 +12,40 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dtos/auth.dto';
+import {
+  LoginDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  SelectDemoPortalDto,
+} from './dtos/auth.dto';
 import { Public } from './decorators/public.decorator';
 import { GetUser } from './decorators/get-user.decorator';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { SessionCheckGuard } from './guards/session-check.guard';
 import { UserRole } from '@ems/shared';
+import { Roles } from './decorators/roles.decorator';
+import { DEMO_PORTAL_COOKIE, DEMO_PORTAL_SECONDS, DemoPortalService } from './demo-portal.service';
+
+const demoCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+};
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly demoPortals: DemoPortalService,
+  ) {}
 
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.login(loginDto);
+    res.clearCookie(DEMO_PORTAL_COOKIE, demoCookieOptions);
 
     // Set secure cookies
     res.cookie('access_token', result.accessToken, {
@@ -49,7 +67,10 @@ export class AuthController {
     return {
       success: true,
       message: 'Login successful',
-      user: result.user,
+      user: {
+        ...result.user,
+        canSwitchDemoPortal: result.user.role === UserRole.ADMINISTRATOR,
+      },
     };
   }
 
@@ -80,6 +101,7 @@ export class AuthController {
     // Clear cookies
     res.clearCookie('access_token', { path: '/' });
     res.clearCookie('refresh_token', { path: '/' });
+    res.clearCookie(DEMO_PORTAL_COOKIE, demoCookieOptions);
 
     return {
       success: true,
@@ -123,6 +145,26 @@ export class AuthController {
       success: true,
       message: 'Tokens refreshed successfully',
     };
+  }
+
+  @Roles(UserRole.ADMINISTRATOR)
+  @Post('demo-portal')
+  @HttpCode(HttpStatus.OK)
+  async selectDemoPortal(
+    @GetUser('id') actorId: number,
+    @Body() dto: SelectDemoPortalDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = await this.demoPortals.select(actorId, dto.role);
+    if (token) {
+      res.cookie(DEMO_PORTAL_COOKIE, token, {
+        ...demoCookieOptions,
+        maxAge: DEMO_PORTAL_SECONDS * 1000,
+      });
+    } else {
+      res.clearCookie(DEMO_PORTAL_COOKIE, demoCookieOptions);
+    }
+    return { success: true };
   }
 
   @Public()
