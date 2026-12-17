@@ -1,9 +1,9 @@
 'use client';
 
 import LatticeLoader from '@/components/ui/lattice-loader';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../lib/api-client';
 import {
   Users,
@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useToast } from '@/components/ui/notifications/toast-context';
 import { UserRole } from '@ems/shared';
 import { ProgressiveSlice } from '../../components/ui/progressive-load-footer';
 import { formatNameWithTitle } from '../../lib/nic-utils';
@@ -26,10 +27,9 @@ import { formatNameWithTitle } from '../../lib/nic-utils';
 const STABLE_EMPTY_ARRAY: any[] = [];
 
 export default function DashboardOverview() {
-  const { user, setUser } = useAuthStore();
-  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const toast = useToast();
   const [isSwitching, setIsSwitching] = useState<boolean>(false);
-  const [switchError, setSwitchError] = useState<string | null>(null);
 
   // Lecturer Portal Dashboard States
   const [reviewCourse, setReviewCourse] = useState<any>(null);
@@ -224,32 +224,26 @@ export default function DashboardOverview() {
     },
   ];
 
+  useEffect(() => {
+    if (isSwitching || !user?.canSwitchDemoPortal) return;
+    const completed = sessionStorage.getItem('ems-demo-portal-selection');
+    if (completed !== user.role) return;
+    sessionStorage.removeItem('ems-demo-portal-selection');
+    toast.success(
+      completed === UserRole.ADMINISTRATOR ? 'Returned to Administrator.' : 'Demo portal opened.',
+    );
+  }, [isSwitching, toast, user]);
+
   const handleSwitchRole = async (role: UserRole) => {
-    if (user?.role === role || isSwitching) return;
+    if (!user?.canSwitchDemoPortal || user.role === role || isSwitching) return;
     setIsSwitching(true);
-    setSwitchError(null);
-
-    const credentialsMap = {
-      [UserRole.ADMINISTRATOR]: { email: 'admin@ems.com', password: 'AdminPassword123' },
-      [UserRole.EXAM_DIVISION_STAFF]: { email: 'staff@ems.com', password: 'StaffPassword123' },
-      [UserRole.LECTURER]: { email: 'thanushanga@gmail.com', password: 'LecturerPassword123' },
-      [UserRole.STUDENT]: { email: 'student@ems.com', password: 'StudentPassword123' },
-    };
-
-    const creds = credentialsMap[role];
+    toast.info('Switching portal…');
     try {
-      const response = await apiClient.post('/auth/login', creds);
-      if (response.data?.success && response.data?.user) {
-        setUser(response.data.user);
-        // Clear all cached query data and trigger refetch
-        await queryClient.invalidateQueries();
-      } else {
-        setSwitchError('Failed to switch role session.');
-      }
-    } catch (err) {
-      console.error('Error switching role:', err);
-      setSwitchError('Connection error occurred while switching role.');
-    } finally {
+      await apiClient.post('/auth/demo-portal', { role });
+      sessionStorage.setItem('ems-demo-portal-selection', role);
+      window.location.reload();
+    } catch {
+      toast.error('Could not switch portals.');
       setIsSwitching(false);
     }
   };
@@ -1436,54 +1430,48 @@ export default function DashboardOverview() {
     { role: UserRole.STUDENT, label: 'Student View', icon: Clock },
     { role: UserRole.LECTURER, label: 'Lecturer Portal', icon: BookOpen },
     { role: UserRole.EXAM_DIVISION_STAFF, label: 'Staff Console', icon: Users },
-    { role: UserRole.ADMINISTRATOR, label: 'Admin Control', icon: Shield },
+    { role: UserRole.ADMINISTRATOR, label: 'Return to Administrator', icon: Shield },
   ];
 
   return (
     <div className="space-y-8 relative">
-      {/* Dev Switcher Bar */}
-      <div className="relative bg-card/30 border border-border/60 p-5 rounded-3xl backdrop-blur-md shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden border-t-primary/20">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/5 via-transparent to-transparent" />
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-            <h2 className="text-sm font-bold text-foreground tracking-tight">
-              Development Portal Switcher
-            </h2>
+      {user?.canSwitchDemoPortal && (
+        <div className="relative bg-card/30 border border-border/60 p-5 rounded-3xl backdrop-blur-md shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden border-t-primary/20">
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/5 via-transparent to-transparent" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+              <h2 className="text-sm font-bold text-foreground tracking-tight">
+                Demo Portal Switcher
+              </h2>
+            </div>
+            <p className="text-xs text-muted-foreground max-w-md">
+              Open a designated demo portal or return to your Administrator account.
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground max-w-md">
-            Instantly authenticate as any role in the background. The dashboard metrics and sidebar
-            options will sync dynamically.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          {switcherItems.map((item) => {
-            const Icon = item.icon;
-            const active = user?.role === item.role;
-            return (
-              <button
-                data-list-item
-                key={item.role}
-                onClick={() => handleSwitchRole(item.role)}
-                disabled={isSwitching}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
-                  active
-                    ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.02]'
-                    : 'bg-secondary/40 text-muted-foreground border-border/80 hover:border-primary/30 hover:text-foreground hover:bg-secondary/60'
-                } ${isSwitching ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {switchError && (
-        <div className="p-4 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-2xl font-semibold text-center">
-          {switchError}
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            {switcherItems.map((item) => {
+              const Icon = item.icon;
+              const active = user?.role === item.role;
+              return (
+                <button
+                  data-list-item
+                  key={item.role}
+                  onClick={() => handleSwitchRole(item.role)}
+                  disabled={isSwitching || active}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
+                    active
+                      ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.02]'
+                      : 'bg-secondary/40 text-muted-foreground border-border/80 hover:border-primary/30 hover:text-foreground hover:bg-secondary/60'
+                  } ${isSwitching ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -1492,10 +1480,8 @@ export default function DashboardOverview() {
         <div className="absolute inset-x-0 top-36 bottom-0 z-40 bg-background/60 backdrop-blur-[1.5px] rounded-3xl flex items-center justify-center transition-all duration-300 min-h-[300px]">
           <div className="flex flex-col items-center gap-3 p-8 bg-card/90 border border-border/80 rounded-3xl shadow-2xl backdrop-blur-md">
             <LatticeLoader />
-            <span className="text-sm font-bold text-foreground">Re-authenticating session...</span>
-            <p className="text-xs text-muted-foreground">
-              Updating JWT cookies and reloading data structures.
-            </p>
+            <span className="text-sm font-bold text-foreground">Switching portal…</span>
+            <p className="text-xs text-muted-foreground">Loading the selected dashboard.</p>
           </div>
         </div>
       )}

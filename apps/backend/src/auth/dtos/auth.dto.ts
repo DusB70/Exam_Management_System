@@ -1,4 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { UserRole } from '@ems/shared';
+
+export class SelectDemoPortalDto {
+  @IsEnum(UserRole)
+  role!: UserRole;
+}
 
 export class LoginDto {
   @IsEmail({}, { message: 'Invalid email address' })

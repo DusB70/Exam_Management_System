@@ -10,6 +10,7 @@ interface User {
   phoneNumber?: string;
   isHead?: boolean;
   isDean?: boolean;
+  canSwitchDemoPortal?: boolean;
 }
 
 interface AuthState {

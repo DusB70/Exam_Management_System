@@ -4,15 +4,20 @@ import { Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../../users/users.service';
-import { JwtPayload } from '@ems/shared';
+import { JwtPayload, UserRole } from '@ems/shared';
+import { DEMO_PORTAL_COOKIE, DemoPortalService } from '../demo-portal.service';
 
-const cookieExtractor = (req: Request): string | null => {
+const readCookie = (req: Request, key: string): string | null => {
   if (req && req.headers && req.headers.cookie) {
     const rawCookies = req.headers.cookie.split(';');
     for (const rawCookie of rawCookies) {
       const [name, val] = rawCookie.split('=');
-      if (name && val && name.trim() === 'access_token') {
-        return decodeURIComponent(val);
+      if (name && val && name.trim() === key) {
+        try {
+          return decodeURIComponent(val);
+        } catch {
+          return val;
+        }
       }
     }
   }
@@ -24,9 +29,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(
     private readonly configService: ConfigService,
     private readonly usersService: UsersService,
+    private readonly demoPortals: DemoPortalService,
   ) {
     super({
-      jwtFromRequest: cookieExtractor,
+      jwtFromRequest: (request) => readCookie(request, 'access_token'),
+      passReqToCallback: true,
       ignoreExpiration: false,
       secretOrKey:
         configService.get<string>('JWT_ACCESS_SECRET') ||
@@ -34,11 +41,20 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtPayload) {
-    const user = await this.usersService.findById(payload.sub);
-    if (!user || !user.is_active) {
+  async validate(request: Request, payload: JwtPayload) {
+    const actor = await this.usersService.findById(payload.sub);
+    if (!actor || !actor.is_active) {
       throw new UnauthorizedException('User is inactive or no longer exists');
     }
+    const canSwitchDemoPortal = actor.role.role_name === UserRole.ADMINISTRATOR;
+    const selection = canSwitchDemoPortal ? readCookie(request, DEMO_PORTAL_COOKIE) : null;
+    // Session controls act on the signed-in account rather than the selected demo account.
+    const isSessionControl =
+      request.method === 'POST' && /^(\/api)?\/auth\/(demo-portal|logout)\/?$/.test(request.path);
+    const user =
+      selection && !isSessionControl
+        ? await this.demoPortals.resolve(actor.user_id, selection)
+        : actor;
     return {
       id: user.user_id,
       email: user.email,
@@ -48,6 +64,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       phoneNumber: user.phone_number,
       isHead: user.lecturer?.is_head ?? false,
       isDean: user.lecturer?.is_dean ?? false,
+      canSwitchDemoPortal,
     };
   }
 }
