@@ -37,25 +37,22 @@ export class CoursesService {
     if (!course) throw new ForbiddenException('Choose a course in your department.');
   }
 
-  async hodAssignmentOptions(userId: number) {
+  async hodAssignmentCourses(userId: number, page: number, limit: number) {
     const departmentId = await this.hodDepartment(userId);
-    const [courses, lecturers] = await Promise.all([
-      this.prisma.course.findMany({
-        where: { department_id: departmentId },
-        select: { course_id: true, course_code: true, course_name: true },
-        orderBy: { course_code: 'asc' },
-      }),
-      this.prisma.lecturer.findMany({
-        select: {
-          lecturer_id: true,
-          employee_number: true,
-          user: { select: { full_name: true } },
-          department: { select: { department_name: true, department_code: true } },
-        },
-        orderBy: { user: { full_name: 'asc' } },
-      }),
-    ]);
-    return { courses, lecturers };
+    return this.findAll(page, limit, undefined, departmentId);
+  }
+
+  async hodAssignmentLecturers(userId: number) {
+    await this.hodDepartment(userId);
+    return this.prisma.lecturer.findMany({
+      select: {
+        lecturer_id: true,
+        employee_number: true,
+        user: { select: { full_name: true } },
+        department: { select: { department_name: true, department_code: true } },
+      },
+      orderBy: { user: { full_name: 'asc' } },
+    });
   }
 
   private isEligibleForSpecialization(sem?: string): boolean {
