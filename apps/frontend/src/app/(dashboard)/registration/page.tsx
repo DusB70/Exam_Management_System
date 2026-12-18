@@ -1,5 +1,7 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
+import LoadingScreen from '@/components/ui/loading-screen';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -308,7 +310,8 @@ function StaffRegistrationView() {
     <div className="space-y-6 animate-fadeIn">
       {/* Title Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight">Registration & Enrollment</h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
             Manage course registration windows, repeat exam periods, and monitor live student batch
@@ -1325,11 +1328,7 @@ function StudentRegistrationView() {
   // Loading Screen
   const isGlobalLoading = isActivePeriodLoading || isEligibleLoading || isMyRegsLoading;
   if (isGlobalLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-32 space-y-4">
-        <LatticeLoader />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   const isRegistrationWindowOpen = !!activePeriod;
@@ -1337,7 +1336,8 @@ function StudentRegistrationView() {
   return (
     <div className="space-y-6">
       {/* Title Header */}
-      <div>
+      <div className="page-heading">
+        <PhotoWall compact />
         <h1 className="text-3xl font-bold tracking-tight">Course Registration</h1>
         <p className="text-muted-foreground mt-1.5 text-sm">
           Browse and register for academic modules, track your semester credit workload, and manage

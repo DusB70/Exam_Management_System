@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -534,7 +535,8 @@ export default function AcademicStructurePage() {
     <div className="space-y-6">
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight">Academic Structure</h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
             Manage academic departments, degrees offered, and advanced specializations

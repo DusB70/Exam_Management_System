@@ -1,5 +1,7 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
+import LoadingScreen from '@/components/ui/loading-screen';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -173,11 +175,7 @@ export default function ReportsPage() {
   };
 
   if (!mounted) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center">
-        <LatticeLoader />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   const getGradeBarColor = (grade: string) => {
@@ -194,7 +192,8 @@ export default function ReportsPage() {
     <div className="space-y-8 animate-fadeIn">
       {/* Page Title & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
             <BarChart3 className="h-8 w-8 text-primary" />
             Lecturer Analytics &amp; Reports

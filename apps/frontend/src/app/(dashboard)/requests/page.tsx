@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -610,7 +611,8 @@ export default function RequestsPortalPage() {
   return (
     <div className="space-y-6">
       {/* Title Header */}
-      <div>
+      <div className="page-heading">
+        <PhotoWall compact />
         <h1 className="text-3xl font-bold tracking-tight">Student Forms & Requests</h1>
         <p className="text-muted-foreground mt-1.5 text-sm">
           {isStudent

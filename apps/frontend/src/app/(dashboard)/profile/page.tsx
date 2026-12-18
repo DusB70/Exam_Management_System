@@ -1,6 +1,7 @@
 'use client';
 
-import LatticeLoader from '@/components/ui/lattice-loader';
+import PhotoWall from '@/components/landing/PhotoWall';
+import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -189,18 +190,15 @@ export default function ProfilePage() {
       : '-';
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <LatticeLoader />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (
     <div className="space-y-6">
       {/* Page Title & Top Right Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight">My Profile</h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
             View your registered details, edit your contact number, and update security credentials.

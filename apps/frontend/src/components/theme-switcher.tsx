@@ -1,11 +1,17 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 
 type Theme = 'light' | 'dark';
 
-export default function ThemeSwitcher() {
+export default function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
+  const pathname = usePathname();
+  if (!inline && (pathname === '/' || pathname === '/login')) return null;
+  return <ThemeButton inline={inline} />;
+}
+function ThemeButton({ inline }: { inline: boolean }) {
   const [theme, setTheme] = useState<Theme>('light');
 
   // Initialize theme from localStorage on client side
@@ -39,7 +45,7 @@ export default function ThemeSwitcher() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999]">
+    <div className={inline ? 'nav-theme' : 'fixed bottom-6 right-6 z-[9999]'}>
       <button
         onClick={toggleTheme}
         className="flex items-center justify-center p-3.5 bg-primary text-primary-foreground border border-primary/20 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 group relative cursor-pointer"

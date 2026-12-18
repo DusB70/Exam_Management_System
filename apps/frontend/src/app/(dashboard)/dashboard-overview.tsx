@@ -18,6 +18,7 @@ import {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   X,
 } from 'lucide-react';
+import PhotoWall from '@/components/landing/PhotoWall';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/notifications/toast-context';
 import { UserRole } from '@ems/shared';
@@ -25,6 +26,22 @@ import { ProgressiveSlice } from '../../components/ui/progressive-load-footer';
 import { formatNameWithTitle } from '../../lib/nic-utils';
 
 const STABLE_EMPTY_ARRAY: any[] = [];
+
+function WelcomeBanner({ children }: { children: React.ReactNode }) {
+  const user = useAuthStore((state) => state.user);
+  return (
+    <section className="workspace-welcome">
+      <PhotoWall compact />
+      <div className="welcome-copy">
+        <span>{user?.role}</span>
+        <h1>
+          Welcome back, <strong>{user?.fullName}</strong>
+        </h1>
+        <p>{children}</p>
+      </div>
+    </section>
+  );
+}
 
 export default function DashboardOverview() {
   const user = useAuthStore((state) => state.user);
@@ -276,25 +293,10 @@ export default function DashboardOverview() {
       ];
 
       return (
-        <div className="space-y-8 animate-fadeIn">
-          {/* Admin Welcome Banner */}
-          <div className="relative overflow-hidden bg-card/30 border border-border/60 p-8 rounded-3xl backdrop-blur-md">
-            <div className="absolute -top-[100%] -right-[30%] h-[200%] w-[50%] rounded-full bg-primary/15 blur-[100px]" />
-            <div className="relative z-10 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/15">
-                Admin Overseer Active
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Welcome back, {user?.fullName}!
-              </h1>
-              <p className="text-muted-foreground text-sm max-w-xl">
-                You are logged in as{' '}
-                <span className="font-semibold text-foreground">{user?.role}</span>. Oversee EMS
-                user records, trigger system backups, and review audit logs from this central
-                dashboard.
-              </p>
-            </div>
-          </div>
+        <div className="overview-sections space-y-8">
+          <WelcomeBanner>
+            Manage accounts, review audit logs and back up your exam records.
+          </WelcomeBanner>
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -320,7 +322,7 @@ export default function DashboardOverview() {
 
           {/* Functional Admin Actions Grid */}
           <div className="space-y-4">
-            <h3 className="text-lg font-bold">System Overseer Operations</h3>
+            <h3 className="text-lg font-bold">Administration</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Link
                 href="/users"
@@ -402,23 +404,10 @@ export default function DashboardOverview() {
       ];
 
       return (
-        <div className="space-y-8 animate-fadeIn">
-          {/* Welcome Banner */}
-          <div className="relative overflow-hidden bg-card/30 border border-border/60 p-8 rounded-3xl backdrop-blur-md">
-            <div className="absolute -top-[100%] -right-[30%] h-[200%] w-[50%] rounded-full bg-primary/15 blur-[100px]" />
-            <div className="relative z-10 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/15">
-                Exam Division Staff Console
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Welcome back, {user?.fullName}!
-              </h1>
-              <p className="text-muted-foreground text-sm max-w-xl">
-                Monitor student enrollments, track registrations per batch, manage evaluations, and
-                publish semester results from this overview panel.
-              </p>
-            </div>
-          </div>
+        <div className="overview-sections space-y-8">
+          <WelcomeBanner>
+            Track registration, review marksheets and publish semester results.
+          </WelcomeBanner>
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -504,7 +493,7 @@ export default function DashboardOverview() {
                           const formattedSubDate = subDateVal
                             ? new Date(subDateVal).toLocaleDateString('en-GB', {
                                 day: '2-digit',
-                                month: 'short',
+                                month: '2-digit',
                                 year: 'numeric',
                               })
                             : 'Recently';
@@ -585,23 +574,8 @@ export default function DashboardOverview() {
     // Lecturer Specific Dashboard
     if (user?.role === UserRole.LECTURER) {
       return (
-        <div className="space-y-8 animate-fadeIn">
-          {/* Lecturer Welcome Banner */}
-          <div className="relative overflow-hidden bg-card/30 border border-border/60 p-8 rounded-3xl backdrop-blur-md">
-            <div className="absolute -top-[100%] -right-[30%] h-[200%] w-[50%] rounded-full bg-primary/15 blur-[100px]" />
-            <div className="relative z-10 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/15">
-                Lecturer Portal Console
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Welcome back, {user?.fullName}!
-              </h1>
-              <p className="text-muted-foreground text-sm max-w-xl">
-                Access your assigned courses and manage student exam mark sheets from your dashboard
-                overview.
-              </p>
-            </div>
-          </div>
+        <div className="overview-sections space-y-8">
+          <WelcomeBanner>Review your assigned courses and manage exam marksheets.</WelcomeBanner>
 
           {/* Rejected Marksheets Notification Banner */}
           {(() => {
@@ -1160,7 +1134,7 @@ export default function DashboardOverview() {
             ? `Semester ${activePeriod.semester}`
             : 'Registration Closed',
           desc: isRegistrationWindowOpen
-            ? `Closes on ${new Date(activePeriod.end_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+            ? `Closes on ${new Date(activePeriod.end_date).toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit', year: 'numeric' })}`
             : 'No active registration window',
           icon: Clock,
           color: isRegistrationWindowOpen
@@ -1184,23 +1158,10 @@ export default function DashboardOverview() {
       ];
 
       return (
-        <div className="space-y-8 animate-fadeIn">
-          {/* Welcome Banner */}
-          <div className="relative overflow-hidden bg-card/30 border border-border/60 p-8 rounded-3xl backdrop-blur-md">
-            <div className="absolute -top-[100%] -right-[30%] h-[200%] w-[50%] rounded-full bg-primary/15 blur-[100px]" />
-            <div className="relative z-10 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/15">
-                Student Portal Console
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Welcome back, {user?.fullName}!
-              </h1>
-              <p className="text-muted-foreground text-sm max-w-xl">
-                Browse available modules, monitor registration window deadlines, and keep track of
-                your semester workload.
-              </p>
-            </div>
-          </div>
+        <div className="overview-sections space-y-8">
+          <WelcomeBanner>
+            Check registration deadlines and track your semester workload.
+          </WelcomeBanner>
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -1334,25 +1295,8 @@ export default function DashboardOverview() {
 
     // Student / Lecturer / Staff Default Dashboard
     return (
-      <div className="space-y-8 animate-fadeIn">
-        {/* Welcome Banner */}
-        <div className="relative overflow-hidden bg-card/30 border border-border/60 p-8 rounded-3xl backdrop-blur-md">
-          <div className="absolute -top-[100%] -right-[30%] h-[200%] w-[50%] rounded-full bg-primary/15 blur-[100px]" />
-          <div className="relative z-10 space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/15">
-              System Online
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Welcome back, {user?.fullName}!
-            </h1>
-            <p className="text-muted-foreground text-sm max-w-xl">
-              You are logged in as{' '}
-              <span className="font-semibold text-foreground">{user?.role}</span>. Access all
-              student registers, semesters, exam results, and audit trails using the sidebar
-              navigation.
-            </p>
-          </div>
-        </div>
+      <div className="overview-sections space-y-8">
+        <WelcomeBanner>Use the menu to access your examination services.</WelcomeBanner>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -1379,7 +1323,7 @@ export default function DashboardOverview() {
         {/* Quick Actions Grid */}
         {user?.role !== UserRole.STUDENT && (
           <div className="space-y-4">
-            <h3 className="text-lg font-bold">Quick Actions Shortcuts</h3>
+            <h3 className="text-lg font-bold">Quick actions</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <Link
                 href="/users"
@@ -1434,9 +1378,9 @@ export default function DashboardOverview() {
   ];
 
   return (
-    <div className="space-y-8 relative">
+    <div className="workspace-overview space-y-6 relative">
       {user?.canSwitchDemoPortal && (
-        <div className="relative bg-card/30 border border-border/60 p-5 rounded-3xl backdrop-blur-md shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden border-t-primary/20">
+        <div className="portal-switcher relative bg-card/30 border border-border/60 p-5 rounded-3xl backdrop-blur-md shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 overflow-hidden border-t-primary/20">
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/5 via-transparent to-transparent" />
           <div className="space-y-1">
             <div className="flex items-center gap-2">

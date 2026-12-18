@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -431,7 +432,8 @@ export default function StudentDirectoryPage() {
       <div className="space-y-6 animate-fadeIn">
         {/* Title Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="page-heading">
+            <PhotoWall compact />
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
               Student Directory & Academic History Console
             </h1>
@@ -1895,7 +1897,8 @@ export default function StudentDirectoryPage() {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Title Header */}
-      <div>
+      <div className="page-heading">
+        <PhotoWall compact />
         <h1 className="text-3xl font-bold tracking-tight">Student Directory</h1>
         <p className="text-muted-foreground mt-1.5 text-sm">
           Access student rosters registered under your allocated courses, filter by batch, and

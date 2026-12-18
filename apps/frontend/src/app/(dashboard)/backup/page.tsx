@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api-client';
@@ -57,7 +58,8 @@ export default function BackupPage() {
   return (
     <div className="space-y-6">
       {/* Title */}
-      <div>
+      <div className="page-heading">
+        <PhotoWall compact />
         <h1 className="text-3xl font-bold tracking-tight">System Backup Control</h1>
         <p className="text-muted-foreground mt-1.5 text-sm">
           Run and export system database tables, configurations, and logs for archival backups.

@@ -1,6 +1,6 @@
 'use client';
 
-import LatticeLoader from '@/components/ui/lattice-loader';
+import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -602,7 +602,7 @@ function SecondMarkingPortalContent() {
   if (isLoading)
     return (
       <div className="grid min-h-screen place-items-center">
-        <LatticeLoader />
+        <LoadingScreen />
       </div>
     );
 
@@ -1145,7 +1145,7 @@ export default function SecondMarkingPortalPage() {
     <Suspense
       fallback={
         <div className="grid min-h-screen place-items-center">
-          <LatticeLoader />
+          <LoadingScreen />
         </div>
       }
     >

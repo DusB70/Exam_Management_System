@@ -1,5 +1,6 @@
 'use client';
 
+import './dashboard.css';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
@@ -148,9 +149,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <RouteGuard>
-      <div className="min-h-screen flex bg-background text-foreground">
+      <div className="ems-workspace min-h-screen flex text-foreground">
         {/* Desktop Sidebar */}
-        <aside className="sticky top-0 h-screen hidden md:flex flex-col w-64 bg-card/30 border-r border-border/80 p-5 backdrop-blur-md shrink-0 z-30">
+        <aside className="workspace-sidebar sticky top-0 h-screen hidden md:flex flex-col w-64 bg-card/30 border-r border-border/80 p-5 backdrop-blur-md shrink-0 z-30">
           <div className="flex items-center gap-3 px-2 mb-6 shrink-0">
             <Image
               src="/images/logo.webp"
@@ -167,7 +168,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               const active = pathname === item.href;
               return (
                 <Link
-                  data-list-item
+                  aria-current={active ? 'page' : undefined}
                   key={item.name}
                   href={item.href}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
@@ -235,6 +236,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="font-bold text-lg">FOT EMS</span>
             </div>
             <button
+              aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
               className="p-2 text-muted-foreground hover:text-foreground"
             >
@@ -243,7 +245,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </header>
 
           {/* Main Area */}
-          <main className="flex-1 p-6 md:p-10 relative overflow-y-auto max-w-7xl w-full mx-auto">
+          <main
+            data-section={pathname === '/dashboard' ? 'overview' : 'detail'}
+            className="workspace-main flex-1 p-4 md:p-7 relative overflow-y-auto max-w-7xl w-full mx-auto"
+          >
             {children}
           </main>
         </div>
@@ -274,6 +279,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className="font-bold text-lg">FOT EMS</span>
             </div>
             <button
+              aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
               className="p-1 text-muted-foreground hover:text-foreground"
             >
@@ -289,7 +295,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               const active = pathname === item.href;
               return (
                 <Link
-                  data-list-item
+                  aria-current={active ? 'page' : undefined}
                   key={item.name}
                   href={item.href}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${

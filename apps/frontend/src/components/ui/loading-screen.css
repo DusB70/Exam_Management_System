@@ -1,0 +1,114 @@
+.campus-loading {
+  --paper: #f5f8fc;
+  --ink: #141c2d;
+  --accent: #933044;
+  --line: #8394ab45;
+  color: var(--ink);
+}
+.dark .campus-loading {
+  --paper: #101521;
+  --ink: #f4f7fc;
+  --accent: #ffb675;
+}
+@keyframes campus-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .campus-loading.campus-intro {
+    animation: campus-exit 0.48s 1.35s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+}
+.campus-loading {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background:
+    radial-gradient(#879ab52b 0.8px, transparent 1px) 0 0/24px 24px,
+    var(--paper);
+}
+.intro-mark {
+  text-align: center;
+  animation: campus-enter 0.6s both;
+}
+.intro-mark img {
+  animation: crest-reveal 1.2s ease-in-out both;
+  margin: auto;
+}
+.intro-mark p {
+  font: 600 11px monospace;
+  letter-spacing: 0.23em;
+  text-transform: uppercase;
+  margin-top: 26px;
+}
+.intro-mark p:before {
+  content: '';
+  display: block;
+  width: 150px;
+  height: 2px;
+  background: var(--accent);
+  margin-bottom: 16px;
+  transform-origin: left;
+  animation: campus-line 1.35s ease-in-out both;
+}
+.campus-intro button {
+  position: absolute;
+  right: 5vw;
+  bottom: 6vh;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 40px;
+}
+.campus-intro button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+@keyframes crest-reveal {
+  from {
+    filter: grayscale(1);
+    transform: scale(0.78);
+  }
+  75% {
+    transform: scale(1.05);
+  }
+  to {
+    filter: grayscale(0);
+    transform: scale(1);
+  }
+}
+@keyframes campus-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes campus-exit {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-5%);
+  }
+}
+
+.campus-loading:not(.campus-intro) .intro-mark p:before {
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .campus-loading.campus-intro {
+    display: none;
+  }
+  .campus-loading *,
+  .campus-loading *:before,
+  .lattice-loader img {
+    animation: none !important;
+  }
+}
