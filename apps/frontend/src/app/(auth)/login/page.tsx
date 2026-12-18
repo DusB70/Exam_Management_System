@@ -1,14 +1,8 @@
 'use client';
 
-import '@/components/landing/landing.css';
-import './login.css';
+import AuthPanel from '../AuthPanel';
 import Link from 'next/link';
-import CampusIntro from '@/components/landing/CampusIntro';
-import PhotoWall from '@/components/landing/PhotoWall';
-import ThemeSwitcher from '@/components/theme-switcher';
-import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useRef, useState } from 'react';
-import Image from 'next/image';
 import { UserRole } from '@ems/shared';
 import { apiClient } from '../../../lib/api-client';
 import { useAuthStore } from '../../../store/authStore';
@@ -20,7 +14,6 @@ import {
   Users,
   BookOpen,
   GraduationCap,
-  ArrowLeft,
   ArrowRight,
   Mail,
   Lock,
@@ -104,96 +97,77 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="ems-home ems-hero login-page">
-      <CampusIntro />
-      {isSubmitting && <LoadingScreen />}
-      <PhotoWall />
-      <header className="login-nav">
-        <Link href="/">
-          <ArrowLeft size={17} /> Back to home
-        </Link>
-        <ThemeSwitcher inline />
-      </header>
-      <section className="login-panel">
-        <Image
-          src="/images/logo.webp"
-          alt="Rajarata University of Sri Lanka"
-          width={54}
-          height={69}
-          priority
-        />
-        <p className="kicker">Welcome to EMS Portal</p>
-        <h1>
-          Account <em>Sign In</em>
-        </h1>
-        <p className="login-caption">Faculty of Technology · Rajarata University of Sri Lanka</p>
-        {error && (
-          <p className="login-error" role="alert">
-            {error}
-          </p>
-        )}
-        <form onSubmit={handleLoginSubmit}>
-          <label htmlFor="email">Email Address</label>
-          <div className="login-field">
-            <Mail size={18} />
-            <input
-              id="email"
-              type="email"
-              placeholder="name@university.edu"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div className="password-row">
-            <label htmlFor="password">Password</label>
-            <Link href="/forgot-password">Forgot password?</Link>
-          </div>
-          <div className="login-field">
-            <Lock size={18} />
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
-              autoComplete="current-password"
-              value={password}
-              ref={passwordInput}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button
-              type="button"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
-          <button type="submit" disabled={isSubmitting} className="login-submit">
-            {isSubmitting ? 'Signing In...' : 'Sign In to Portal'} <ArrowRight size={18} />
-          </button>
-        </form>
-        <div className="shortcuts">
-          <h2>Account Shortcuts</h2>
-          <p>Select an account to fill in its email, then enter its password.</p>
-          <div>
-            {ACCOUNT_SHORTCUTS.map(({ role, title, email: address, icon: Icon, desc }) => (
-              <button
-                key={role}
-                type="button"
-                title={desc}
-                onClick={() => selectAccount(address)}
-                disabled={isSubmitting}
-                aria-pressed={email === address}
-              >
-                <Icon size={17} />
-                {title}
-              </button>
-            ))}
-          </div>
+    <AuthPanel login submitting={isSubmitting}>
+      <h1>
+        Account <em>Sign In</em>
+      </h1>
+      <p className="login-caption">Faculty of Technology · Rajarata University of Sri Lanka</p>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+      <form onSubmit={handleLoginSubmit}>
+        <label htmlFor="email">Email Address</label>
+        <div className="login-field">
+          <Mail size={18} />
+          <input
+            id="email"
+            type="email"
+            placeholder="name@university.edu"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-      </section>
-    </main>
+        <div className="password-row">
+          <label htmlFor="password">Password</label>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </div>
+        <div className="login-field">
+          <Lock size={18} />
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="current-password"
+            value={password}
+            ref={passwordInput}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button
+            type="button"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <button type="submit" disabled={isSubmitting} className="login-submit">
+          {isSubmitting ? 'Signing In...' : 'Sign In to Portal'} <ArrowRight size={18} />
+        </button>
+      </form>
+      <div className="shortcuts">
+        <h2>Account Shortcuts</h2>
+        <p>Select an account to fill in its email, then enter its password.</p>
+        <div>
+          {ACCOUNT_SHORTCUTS.map(({ role, title, email: address, icon: Icon, desc }) => (
+            <button
+              key={role}
+              type="button"
+              title={desc}
+              onClick={() => selectAccount(address)}
+              disabled={isSubmitting}
+              aria-pressed={email === address}
+            >
+              <Icon size={17} />
+              {title}
+            </button>
+          ))}
+        </div>
+      </div>
+    </AuthPanel>
   );
 }

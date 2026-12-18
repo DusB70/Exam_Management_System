@@ -8,7 +8,8 @@ type Theme = 'light' | 'dark';
 
 export default function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();
-  if (!inline && (pathname === '/' || pathname === '/login')) return null;
+  if (!inline && ['/', '/login', '/forgot-password', '/reset-password'].includes(pathname))
+    return null;
   return <ThemeButton inline={inline} />;
 }
 function ThemeButton({ inline }: { inline: boolean }) {

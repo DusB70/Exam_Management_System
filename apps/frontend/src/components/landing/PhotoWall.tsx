@@ -6,10 +6,13 @@ import Image from 'next/image';
 import './photo-wall.css';
 import { Pause, Play } from 'lucide-react';
 
-const rows = [
-  ['hero4', 'review', 'hero1', 'hero3'],
-  ['hero2', 'hero3', 'results', 'hero6'],
-  ['hero5', 'hero6', 'review', 'hero4'],
+const columns = [
+  ['hero3', 'hero5', 'hero1'],
+  ['hero4', 'review', 'hero2'],
+  ['hero4', 'hero6', 'hero3'],
+  ['hero1', 'hero2', 'hero5'],
+  ['results', 'hero1', 'hero5'],
+  ['review', 'hero3', 'hero6'],
 ];
 
 export default function PhotoWall({ compact = false }: { compact?: boolean }) {
@@ -28,23 +31,27 @@ export default function PhotoWall({ compact = false }: { compact?: boolean }) {
         aria-hidden="true"
         className={'photo-wall ' + (compact ? 'mini-gallery' : playing ? '' : 'paused')}
       >
-        <div className="gallery-plane">
-          {rows.map((photos, i) => (
-            <div className="photo-row" key={i}>
-              {(compact ? photos : [...photos, ...photos]).map((photo, j) => (
-                <div key={j}>
-                  <Image
-                    fill
-                    alt=""
-                    sizes={compact ? '180px' : '(max-width: 880px) 65vw, 35vw'}
-                    src={'/images/hero/' + photo + '.webp'}
-                    priority={!compact && j < 2}
-                  />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
+        {compact
+          ? ['hero4', 'hero3', 'hero5'].map((photo) => (
+              <div key={photo}>
+                <Image fill alt="" sizes="640px" src={'/images/hero/' + photo + '.webp'} />
+              </div>
+            ))
+          : columns.map((photos, i) => (
+              <div className="photo-strip" key={i}>
+                {[...photos, ...photos].map((photo, j) => (
+                  <div key={j}>
+                    <Image
+                      fill
+                      alt=""
+                      sizes="(max-width: 1260px) 80vh, 54vw"
+                      src={'/images/hero/' + photo + '.webp'}
+                      priority={j < 2 && (i < 2 || i > 3)}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
       </div>
       {!compact && (
         <button
