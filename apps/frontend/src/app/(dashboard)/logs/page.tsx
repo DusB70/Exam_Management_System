@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -87,7 +88,8 @@ export default function LogsPage() {
   return (
     <div className="space-y-6">
       {/* Title */}
-      <div>
+      <div className="page-heading">
+        <PhotoWall compact />
         <h1 className="text-3xl font-bold tracking-tight">System Audit Logs</h1>
         <p className="text-muted-foreground mt-1.5 text-sm">
           Review log trails tracking all user registry insertions, grade updates, and configuration

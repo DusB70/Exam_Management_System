@@ -1,6 +1,7 @@
 'use client';
 
-import LatticeLoader from '@/components/ui/lattice-loader';
+import PhotoWall from '@/components/landing/PhotoWall';
+import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiClient } from '../../../../lib/api-client';
@@ -244,11 +245,7 @@ function SecondMarkingContent() {
   };
 
   if (isLoading) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 space-y-4">
-        <LatticeLoader />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (errorMsg && !courseData) {
@@ -274,7 +271,8 @@ function SecondMarkingContent() {
       {/* Top Banner */}
       <div className="bg-card border border-border/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-4 relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="page-heading">
+            <PhotoWall compact />
             <div className="flex items-center gap-2 text-primary font-extrabold text-xs tracking-wider uppercase mb-1">
               <ShieldCheck className="h-4 w-4" />
               Secure 2nd Marker Portal
@@ -460,13 +458,7 @@ function SecondMarkingContent() {
 
 export default function SecondMarkingPortalPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-[50vh] flex items-center justify-center p-6">
-          <LatticeLoader />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingScreen />}>
       <SecondMarkingContent />
     </Suspense>
   );

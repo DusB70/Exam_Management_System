@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import { HoverScrollText } from '@/components/ui/hover-scroll-text';
 import { TIMETABLE_COMPONENTS } from '@ems/shared';
@@ -1452,7 +1453,8 @@ export default function ExamsManagementPage() {
       <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fadeIn">
         {/* Title Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="page-heading">
+            <PhotoWall compact />
             <h1 className="text-3xl font-bold tracking-tight">
               {studentTab === 'my-schedules' ? 'My Enrolled Exam Timetable' : 'Full Exam Timetable'}
             </h1>
@@ -1784,7 +1786,8 @@ export default function ExamsManagementPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Title Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Exams & Results Management
           </h1>

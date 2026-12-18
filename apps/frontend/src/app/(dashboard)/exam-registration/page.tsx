@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../../lib/api-client';
@@ -94,7 +95,8 @@ export default function ExamRegistrationPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fadeIn">
       {/* Title Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="page-heading">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight">
             Repeat and Medical Exam Registration
           </h1>

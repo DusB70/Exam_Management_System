@@ -1,33 +1,31 @@
+'use client';
 import Image from 'next/image';
-import ElectricBorder from './ElectricBorder';
+import { ArrowUpRight } from 'lucide-react';
+import './loading-screen.css';
 
-export default function LoadingScreen() {
+export default function LoadingScreen({ onSkip }: { onSkip?: () => void }) {
   return (
     <div
-      role="status"
-      className="fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-[#060912]"
+      className={onSkip ? 'campus-loading campus-intro' : 'campus-loading'}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) onSkip?.();
+      }}
     >
-      <ElectricBorder
-        className="w-[clamp(72px,18vmin,140px)]"
-        glowColor="#7df9ff"
-        spread={0.15}
-        chaos={0.3}
-        thickness={0.85}
-        arcs={0}
-        interactive={false}
-        intro={false}
-      >
+      <div className="intro-mark">
         <Image
           src="/images/logo.webp"
-          alt="University logo"
-          width={235}
-          height={302}
+          width={104}
+          height={134}
           priority
-          unoptimized
-          className="pointer-events-none block h-auto w-full drop-shadow-[0_0_28px_rgba(255,255,255,0.24)]"
+          alt="Rajarata University of Sri Lanka"
         />
-      </ElectricBorder>
-      <span className="sr-only">Loading…</span>
+        <p role="status">Loading</p>
+      </div>
+      {onSkip && (
+        <button type="button" onClick={onSkip}>
+          Skip loading <ArrowUpRight size={16} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

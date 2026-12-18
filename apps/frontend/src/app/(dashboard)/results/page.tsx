@@ -1,5 +1,6 @@
 'use client';
 
+import PhotoWall from '@/components/landing/PhotoWall';
 import LatticeLoader from '@/components/ui/lattice-loader';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -250,7 +251,8 @@ export default function ResultsAndImportsPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fadeIn">
       {/* Title Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex-1">
+        <div className="page-heading flex-1">
+          <PhotoWall compact />
           <h1 className="text-3xl font-bold tracking-tight">My Academic Results Sheet</h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
             View continuous assessment marks, allocated total CA weight, released letter grades, and

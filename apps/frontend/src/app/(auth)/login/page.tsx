@@ -1,7 +1,8 @@
 'use client';
 
+import AuthPanel from '../AuthPanel';
+import Link from 'next/link';
 import React, { useRef, useState } from 'react';
-import Image from 'next/image';
 import { UserRole } from '@ems/shared';
 import { apiClient } from '../../../lib/api-client';
 import { useAuthStore } from '../../../store/authStore';
@@ -13,7 +14,6 @@ import {
   Users,
   BookOpen,
   GraduationCap,
-  Loader2,
   ArrowRight,
   Mail,
   Lock,
@@ -28,9 +28,6 @@ const ACCOUNT_SHORTCUTS = [
     title: 'Demo Student',
     desc: 'Register for courses & check grades.',
     icon: GraduationCap,
-    color:
-      'from-blue-600/20 to-indigo-600/5 border-blue-500/20 hover:border-blue-400/50 hover:shadow-blue-500/5',
-    iconColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
   },
   {
     role: UserRole.LECTURER,
@@ -38,9 +35,6 @@ const ACCOUNT_SHORTCUTS = [
     title: 'Demo Lecturer',
     desc: 'Manage courses, submit marks.',
     icon: BookOpen,
-    color:
-      'from-emerald-600/20 to-teal-600/5 border-emerald-500/20 hover:border-emerald-400/50 hover:shadow-emerald-500/5',
-    iconColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
   },
   {
     role: UserRole.EXAM_DIVISION_STAFF,
@@ -48,9 +42,6 @@ const ACCOUNT_SHORTCUTS = [
     title: 'Exam Staff',
     desc: 'Publish results, view stats.',
     icon: Users,
-    color:
-      'from-amber-600/20 to-orange-600/5 border-amber-500/20 hover:border-amber-400/50 hover:shadow-amber-500/5',
-    iconColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
   },
   {
     role: UserRole.ADMINISTRATOR,
@@ -58,9 +49,6 @@ const ACCOUNT_SHORTCUTS = [
     title: 'Administrator',
     desc: 'Manage users, view audit logs.',
     icon: Shield,
-    color:
-      'from-violet-600/20 to-purple-600/5 border-violet-500/20 hover:border-violet-400/50 hover:shadow-violet-500/5',
-    iconColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
   },
 ];
 
@@ -109,166 +97,77 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-16 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background gradients */}
-      <div className="absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-[40%] -left-[20%] h-[80%] w-[60%] rounded-full bg-primary/10 blur-[120px]" />
-        <div className="absolute -bottom-[40%] -right-[20%] h-[80%] w-[60%] rounded-full bg-rose-600/10 blur-[120px]" />
-      </div>
-
-      <div className="w-full max-w-5xl space-y-8 z-10">
-        <div className="text-center space-y-3">
-          <div className="flex justify-center mb-2">
-            <Image
-              src="/images/logo.webp"
-              alt="FOT EMS"
-              width={78}
-              height={100}
-              priority
-              className="object-contain drop-shadow-md"
-            />
-          </div>
-          <h2 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl">
-            Welcome to FOT EMS Portal
-          </h2>
-          <p className="text-muted-foreground text-sm max-w-md mx-auto">
-            Sign in with your EMS email and password.
-          </p>
+    <AuthPanel submitting={isSubmitting}>
+      <h1>
+        Account <em>Sign In</em>
+      </h1>
+      <p className="login-caption">Faculty of Technology · Rajarata University of Sri Lanka</p>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+      <form onSubmit={handleLoginSubmit}>
+        <label htmlFor="email">Email Address</label>
+        <div className="login-field">
+          <Mail size={18} />
+          <input
+            id="email"
+            type="email"
+            placeholder="name@university.edu"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-
-        {error && (
-          <div className="max-w-md mx-auto p-4 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-2xl font-medium text-center shadow-lg">
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Column: Traditional Login Form */}
-          <div className="lg:col-span-5 bg-card/25 border border-border/80 p-8 rounded-3xl backdrop-blur-md shadow-xl flex flex-col justify-center">
-            <h3 className="text-xl font-bold text-foreground mb-6">Account Sign In</h3>
-
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    placeholder="name@university.edu"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
-                    required
-                  />
-                  <Mail className="absolute left-3.5 top-3.5 h-4.5 w-4.5 text-muted-foreground/60" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    ref={passwordInput}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-10 py-3 bg-secondary/30 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/60 transition text-sm text-foreground"
-                    required
-                  />
-                  <Lock className="absolute left-3.5 top-3.5 h-4.5 w-4.5 text-muted-foreground/60" />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-3.5 text-muted-foreground/60 hover:text-foreground transition cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4.5 w-4.5" />
-                    ) : (
-                      <Eye className="h-4.5 w-4.5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl hover:bg-primary/95 transition text-sm flex items-center justify-center gap-2 shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed mt-6 cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
-                    Signing In...
-                  </>
-                ) : (
-                  'Sign In to Portal'
-                )}
-              </button>
-            </form>
-          </div>
-
-          {/* Divider line for desktop */}
-          <div className="hidden lg:flex lg:col-span-1 justify-center items-center">
-            <div className="h-full w-[1px] bg-border/40" />
-          </div>
-
-          {/* Right Column: Account Shortcuts */}
-          <div className="lg:col-span-6 space-y-4 flex flex-col justify-center">
-            <h3 className="text-xl font-bold text-foreground">Account Shortcuts</h3>
-            <p className="text-xs text-muted-foreground">
-              Select an account to fill in its email, then enter its password.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {ACCOUNT_SHORTCUTS.map((roleConfig) => {
-                const Icon = roleConfig.icon;
-
-                return (
-                  <button
-                    data-list-item
-                    key={roleConfig.role}
-                    type="button"
-                    onClick={() => selectAccount(roleConfig.email)}
-                    disabled={isSubmitting}
-                    className={`relative flex flex-col justify-between text-left p-5 bg-card/40 border rounded-3xl transition-all duration-300 backdrop-blur-md shadow-md group hover:scale-[1.02] active:scale-[0.98] ${roleConfig.color} ${
-                      isSubmitting ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                    }`}
-                  >
-                    <div className="space-y-3 w-full">
-                      <div className={`p-2.5 rounded-xl border w-fit ${roleConfig.iconColor}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-sm text-foreground leading-snug group-hover:text-primary transition-colors">
-                          {roleConfig.title}
-                        </h4>
-                        <p className="text-[10px] font-mono text-muted-foreground/60">
-                          {roleConfig.email}
-                        </p>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground leading-normal">
-                        {roleConfig.desc}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between w-full border-t border-border/40 pt-3 text-[10px] font-semibold">
-                      <span className="text-muted-foreground/80 group-hover:text-foreground transition-colors">
-                        Select Account
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        <div className="password-row">
+          <label htmlFor="password">Password</label>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </div>
+        <div className="login-field">
+          <Lock size={18} />
+          <input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="current-password"
+            value={password}
+            ref={passwordInput}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button
+            type="button"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <button type="submit" disabled={isSubmitting} className="login-submit">
+          {isSubmitting ? 'Signing In...' : 'Sign In to Portal'} <ArrowRight size={18} />
+        </button>
+      </form>
+      <div className="shortcuts">
+        <h2>Account Shortcuts</h2>
+        <p>Select an account to fill in its email, then enter its password.</p>
+        <div>
+          {ACCOUNT_SHORTCUTS.map(({ role, title, email: address, icon: Icon, desc }) => (
+            <button
+              key={role}
+              type="button"
+              title={desc}
+              onClick={() => selectAccount(address)}
+              disabled={isSubmitting}
+              aria-pressed={email === address}
+            >
+              <Icon size={17} />
+              {title}
+            </button>
+          ))}
         </div>
       </div>
-    </main>
+    </AuthPanel>
   );
 }

@@ -1,0 +1,117 @@
+.photo-wall {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  transform: rotate(9deg) scale(1.18);
+  pointer-events: none;
+  animation: openWall 1.2s both;
+}
+.photo-strip {
+  flex: 0 0 17vw;
+  align-self: center;
+  animation: floatPhotos 62s linear infinite;
+}
+.photo-strip:nth-child(even) {
+  animation-direction: reverse;
+  animation-duration: 72s;
+}
+.photo-strip:nth-child(3n) {
+  animation-delay: -16s;
+}
+.photo-strip:nth-child(4n + 1) {
+  animation-delay: -32s;
+}
+.photo-strip > div {
+  height: max(27vw, 40vh);
+  position: relative;
+  border-bottom: 10px solid var(--paper);
+  overflow: hidden;
+}
+.photo-wall img {
+  object-fit: cover;
+}
+.photo-strip:nth-child(2) img {
+  object-position: 32% center;
+}
+.paused .photo-strip {
+  animation-play-state: paused;
+}
+@keyframes floatPhotos {
+  from {
+    transform: translateY(-25%);
+  }
+  to {
+    transform: translateY(25%);
+  }
+}
+@keyframes openWall {
+  from {
+    opacity: 0;
+    scale: 1.1;
+  }
+}
+.ems-hero:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      ellipse 49% 76% at 50% 51%,
+      var(--paper) 10%,
+      var(--glass) 53%,
+      transparent 97%
+    ),
+    linear-gradient(transparent 68%, var(--paper) 99%);
+}
+@media (max-width: 880px) {
+  .photo-strip {
+    flex-basis: 33vw;
+  }
+  .photo-strip > div {
+    height: 44vh;
+  }
+  .ems-hero:before {
+    background:
+      radial-gradient(ellipse 75% 52%, var(--paper) 18%, var(--glass) 64%, transparent),
+      linear-gradient(transparent 65%, var(--paper));
+  }
+}
+.photo-wall.mini-gallery {
+  inset: 0 0 0 auto;
+  width: 38%;
+  z-index: -1;
+  gap: 6px;
+  transform: none;
+  mask-image: linear-gradient(90deg, transparent, black 75%);
+  animation: none;
+}
+.mini-gallery > div {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  transform: skewX(-9deg);
+}
+.mini-gallery > div:nth-child(2) {
+  flex: 1.35;
+}
+.mini-gallery img {
+  transform: skewX(9deg) scale(1.4);
+  animation: campus-pan 4.8s ease-out both;
+}
+@keyframes campus-pan {
+  from {
+    transform: skewX(9deg) scale(1.55) translateY(-4%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-gallery img {
+    animation: none;
+  }
+  .ems-home .photo-wall:not(.paused) .photo-strip {
+    animation: floatPhotos 75s linear infinite !important;
+  }
+}

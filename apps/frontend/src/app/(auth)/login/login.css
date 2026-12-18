@@ -1,0 +1,212 @@
+.ems-hero.login-page {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100svh;
+  padding: 76px 16px 48px;
+}
+.login-nav {
+  position: absolute;
+  inset: 18px 4% auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.login-nav a,
+.login-nav .nav-theme button,
+.login-page .wall-control {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 18px #16233318;
+}
+.login-nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 18px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.login-nav svg,
+.login-submit svg {
+  transition: transform 0.3s;
+}
+.login-nav a:hover svg {
+  transform: translateX(-4px);
+}
+.login-page .wall-control {
+  position: fixed;
+  bottom: 24px;
+  z-index: 1;
+}
+.login-panel {
+  width: min(480px, 100%);
+  padding: 30px 38px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  border-radius: 32px;
+  box-shadow: 0 24px 90px #14223d20;
+  backdrop-filter: blur(24px);
+  text-align: center;
+  animation: enter 0.65s both;
+}
+.login-panel > img {
+  margin: 0 auto 14px;
+}
+.login-panel h1 {
+  font-size: clamp(30px, 6vw, 43px);
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  line-height: 1.15;
+  margin: 8px 0;
+}
+.login-caption,
+.shortcuts p {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.login-panel form {
+  text-align: left;
+  margin-top: 24px;
+}
+.login-panel label,
+.password-row a,
+.shortcuts h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.password-row a {
+  color: var(--accent);
+}
+.password-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+}
+.login-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 0 15px;
+  margin-top: 6px;
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+.login-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.login-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  outline: none;
+  font-size: 16px;
+  height: 48px;
+}
+.login-field button {
+  padding: 10px 0;
+}
+.login-submit,
+.shortcuts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 30px;
+  transition:
+    transform 0.25s,
+    background 0.25s;
+}
+.login-submit,
+.shortcuts button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.login-submit {
+  width: 100%;
+  margin-top: 22px;
+  padding: 15px;
+}
+.login-submit:hover svg {
+  transform: translateX(5px);
+}
+.shortcuts {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.shortcuts p {
+  margin: 5px 0 14px;
+}
+.shortcuts > div {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+.shortcuts button {
+  padding: 11px 0;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.shortcuts button:hover,
+.login-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px #16233318;
+}
+.login-error {
+  color: var(--accent);
+  font-size: 14px;
+  margin-top: 15px;
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .login-panel {
+    padding: 24px 16px;
+  }
+  .login-page .wall-control {
+    position: absolute;
+    top: 18px;
+    right: calc(4% + 46px);
+    height: 34px;
+    width: 34px;
+  }
+  .shortcuts button {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+
+/* The photo columns stay anchored to the viewport as the panel changes height. */
+.login-page .public-photos {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+.auth-viewport {
+  overflow: clip;
+  overflow-clip-margin: 8px;
+  transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.auth-content,
+.auth-form {
+  display: flow-root;
+}
+.auth-form {
+  animation: auth-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.login-page:has(.campus-intro) .auth-form {
+  animation-play-state: paused;
+}
+@keyframes auth-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
