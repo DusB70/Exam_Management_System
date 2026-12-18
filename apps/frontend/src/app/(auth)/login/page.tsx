@@ -75,8 +75,7 @@ export default function LoginPage() {
   const setUser = useAuthStore((state) => state.setUser);
   const router = useRouter();
 
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const signIn = async (email: string, password: string) => {
     if (!email || !password) {
       setError('Please enter both email and password.');
       return;
@@ -100,7 +99,27 @@ export default function LoginPage() {
     }
   };
 
+  const handleLoginSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    return signIn(email, password);
+  };
+
   const selectAccount = (email: string) => {
+    if (
+      process.env.NODE_ENV === 'development' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+    ) {
+      const localPasswords: Record<string, string | undefined> = {
+        'student@ems.com': process.env.NEXT_PUBLIC_LOCAL_DEMO_STUDENT_PASSWORD,
+        'lecturer@ems.com': process.env.NEXT_PUBLIC_LOCAL_DEMO_LECTURER_PASSWORD,
+        'staff@ems.com': process.env.NEXT_PUBLIC_LOCAL_DEMO_STAFF_PASSWORD,
+        'admin@ems.com': process.env.NEXT_PUBLIC_LOCAL_DEMO_ADMIN_PASSWORD,
+      };
+      const localPassword = localPasswords[email];
+      if (localPassword) {
+        return signIn(email, localPassword);
+      }
+    }
     setEmail(email);
     setPassword('');
     setShowPassword(false);
