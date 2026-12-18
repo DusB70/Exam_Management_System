@@ -7,6 +7,7 @@ describe('SystemService', () => {
   let prisma: PrismaService;
 
   const mockPrismaService = {
+    emailTemplate: { findMany: jest.fn().mockResolvedValue([]) },
     role: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(5) },
     department: { findMany: jest.fn().mockResolvedValue([]) },
@@ -40,10 +41,11 @@ describe('SystemService', () => {
   });
 
   describe('createBackup', () => {
-    it('should query all 17 tables and return a backup object', async () => {
+    it('should include template overrides in the backup', async () => {
       const backup = await service.createBackup();
       expect(backup.backupVersion).toBe('1.0');
-      expect(backup.tablesCount).toBe(17);
+      expect(backup.tablesCount).toBe(18);
+      expect(backup.data.emailTemplates).toEqual([]);
       expect(backup.data).toBeDefined();
       expect(backup.data.users).toBeInstanceOf(Array);
       expect(prisma.user.findMany).toHaveBeenCalled();

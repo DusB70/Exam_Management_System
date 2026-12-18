@@ -23,12 +23,13 @@ export class SystemService {
     const studentCourseGrades = await this.prisma.studentCourseGrade.findMany();
     const studentSemesterGpas = await this.prisma.studentSemesterGpa.findMany();
     const auditLogs = await this.prisma.auditLog.findMany();
+    const emailTemplates = await this.prisma.emailTemplate.findMany();
 
     return {
       backupVersion: '1.0',
       timestamp: new Date().toISOString(),
       databaseHealth: 'OK',
-      tablesCount: 17,
+      tablesCount: 18,
       data: {
         roles,
         users,
@@ -47,6 +48,7 @@ export class SystemService {
         studentCourseGrades,
         studentSemesterGpas,
         auditLogs,
+        emailTemplates,
       },
     };
   }

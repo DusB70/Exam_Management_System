@@ -1417,6 +1417,7 @@ export class ExamsService {
           course.course_code,
           course.course_name,
           magicLinkUrl,
+          course.second_marker_type || 'INTERNAL',
         );
       }
     }

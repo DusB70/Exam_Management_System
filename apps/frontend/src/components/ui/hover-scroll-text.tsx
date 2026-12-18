@@ -3,8 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { animate, useReducedMotion, type AnimationPlaybackControls } from 'motion/react';
 
-export function SubmissionExamName({ name }: { name: string }) {
-  const label = useRef<HTMLSpanElement>(null);
+export function HoverScrollText({ children }: { children: string }) {
   const animation = useRef<AnimationPlaybackControls>();
   const reducedMotion = useReducedMotion();
 
@@ -12,9 +11,8 @@ export function SubmissionExamName({ name }: { name: string }) {
 
   return (
     <span
-      ref={label}
       className="block min-w-0 truncate"
-      title={reducedMotion ? name : undefined}
+      title={reducedMotion ? children : undefined}
       onPointerEnter={(event) => {
         if (reducedMotion || event.pointerType === 'touch') return;
         const element = event.currentTarget;
@@ -31,14 +29,13 @@ export function SubmissionExamName({ name }: { name: string }) {
           },
         });
       }}
-      onPointerLeave={() => {
+      onPointerLeave={(event) => {
         animation.current?.stop();
-        if (!label.current) return;
-        label.current.scrollLeft = 0;
-        label.current.style.removeProperty('text-overflow');
+        event.currentTarget.scrollLeft = 0;
+        event.currentTarget.style.removeProperty('text-overflow');
       }}
     >
-      {name}
+      {children}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import LatticeLoader from '@/components/ui/lattice-loader';
+import { HoverScrollText } from '@/components/ui/hover-scroll-text';
 import { TIMETABLE_COMPONENTS } from '@ems/shared';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -2432,7 +2433,7 @@ export default function ExamsManagementPage() {
                         onClick={() => toggleTrackerExpand(group.groupKey)}
                         className="px-6 py-4 bg-secondary/20 hover:bg-secondary/30 transition flex items-center justify-between gap-4 cursor-pointer border-b border-border/40"
                       >
-                        <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                           <div className="p-1 text-muted-foreground hover:text-foreground rounded-lg transition">
                             {isExpanded ? (
                               <ChevronDown className="h-5 w-5 text-primary" />
@@ -2447,12 +2448,12 @@ export default function ExamsManagementPage() {
                           <span className="px-3 py-1 bg-secondary text-foreground font-bold rounded-xl border border-border/60 text-xs">
                             Semester {group.semester}
                           </span>
-                          <h4 className="font-bold text-sm md:text-base text-foreground">
-                            {group.examName}
+                          <h4 className="min-w-0 flex-1 basis-44 font-bold text-sm md:text-base text-foreground">
+                            <HoverScrollText>{group.examName}</HoverScrollText>
                           </h4>
                         </div>
 
-                        <span className="text-xs font-semibold text-muted-foreground bg-secondary/40 px-2.5 py-1 rounded-lg">
+                        <span className="shrink-0 text-xs font-semibold text-muted-foreground bg-secondary/40 px-2.5 py-1 rounded-lg">
                           {group.items.length} {group.items.length === 1 ? 'Course' : 'Courses'}
                         </span>
                       </div>
@@ -2466,11 +2467,32 @@ export default function ExamsManagementPage() {
                         >
                           {(visibleGroupItems, groupFooter) => (
                             <div className="overflow-x-auto">
-                              <table className="w-full text-left border-collapse">
+                              <table className="w-full min-w-[1104px] table-fixed text-left border-collapse">
+                                <colgroup>
+                                  <col className="w-10" />
+                                  <col />
+                                  <col className="w-[126px]" />
+                                </colgroup>
+                                <colgroup>
+                                  <col className="w-[81px]" span={2} />
+                                  <col className="w-[75px]" />
+                                </colgroup>
+                                <colgroup>
+                                  <col className="w-[81px]" span={2} />
+                                  <col className="w-[75px]" />
+                                </colgroup>
+                                <colgroup>
+                                  <col className="w-[81px]" />
+                                  <col className="w-[84px]" />
+                                </colgroup>
+                                <colgroup>
+                                  <col className="w-[75px]" />
+                                  <col className="w-[104px]" />
+                                </colgroup>
                                 <thead>
                                   <tr className="border-b border-border/60 bg-secondary/30 text-[11px] font-bold uppercase text-muted-foreground tracking-wider">
                                     <th
-                                      className="py-3 px-3 border-r border-border/40 text-center w-10"
+                                      className="py-3 px-3 border-r border-border/40 text-center"
                                       rowSpan={2}
                                     >
                                       #
@@ -2561,12 +2583,12 @@ export default function ExamsManagementPage() {
                                         <td className="py-3 px-3 border-r border-border/40 text-center font-mono text-muted-foreground font-bold">
                                           {idx + 1}
                                         </td>
-                                        <td className="py-3 px-4 border-r border-border/40 font-semibold">
+                                        <td className="py-3 px-4 border-r border-border/40 font-semibold break-words">
                                           <div className="font-bold text-foreground font-mono text-xs">
                                             {item.course_code}
                                           </div>
-                                          <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
-                                            {item.course_name}
+                                          <div className="text-[11px] text-muted-foreground">
+                                            <HoverScrollText>{item.course_name}</HoverScrollText>
                                           </div>
                                           <div className="text-[10px] text-muted-foreground/80 mt-0.5">
                                             1st Marker: {item.first_marker_name}
@@ -2890,7 +2912,7 @@ export default function ExamsManagementPage() {
                                               )}
                                             </div>
                                           ) : (
-                                            <span className="px-2.5 py-1 bg-secondary text-muted-foreground font-bold rounded-lg text-[10px]">
+                                            <span className="inline-block whitespace-nowrap px-2.5 py-1 bg-secondary text-muted-foreground font-bold rounded-lg text-[10px]">
                                               In Progress
                                             </span>
                                           )}
