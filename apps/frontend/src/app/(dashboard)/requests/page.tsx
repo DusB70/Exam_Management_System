@@ -13,7 +13,7 @@ import { useBulkSelection, runBulkDelete } from '../../../hooks/use-bulk-selecti
 import { BulkDeleteButton, SelectAllCheckbox } from '../../../components/ui/bulk-delete-button';
 import { RequestForm } from '../../../components/requests/request-form';
 import { AttachmentPreview } from '../../../components/requests/attachment-preview';
-import { SubmissionExamName } from '../../../components/requests/submission-exam-name';
+import { HoverScrollText } from '../../../components/ui/hover-scroll-text';
 import RubberSegment from '../../../components/ui/rubber-segment';
 import { SwipeRow } from '../../../components/ui/swipe-row';
 import {
@@ -755,14 +755,14 @@ export default function RequestsPortalPage() {
                         }}
                         className="inline-flex max-w-full items-center gap-1.5 text-left hover:text-primary"
                       >
-                        <SubmissionExamName name={title} />
+                        <HoverScrollText>{title}</HoverScrollText>
                         <ChevronDown
                           aria-hidden="true"
                           className={`size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 ${showSubjects ? 'rotate-180' : ''}`}
                         />
                       </button>
                     ) : (
-                      <SubmissionExamName name={title} />
+                      <HoverScrollText>{title}</HoverScrollText>
                     );
                     return (
                       <React.Fragment key={key}>

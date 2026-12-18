@@ -19,6 +19,12 @@ These instructions apply across the EMS npm workspace. Run the commands below fr
 - Use the existing frontend notification components and patterns consistently throughout EMS. Ask for confirmation before sensitive or destructive actions, report failures with error notifications, communicate relevant status with informational notifications, and acknowledge completed actions with success notifications.
 - Add the applicable notifications when implementing new features. Follow existing patterns for placement, appearance, and wording.
 
+## Email templates
+
+- Register every new outgoing EMS email type and any variant with different recipient instructions in [the email catalog](apps/backend/src/notifications/email-catalog.ts). Provide a default subject, body, and appearance so administrators and Exam Division staff can edit and preview it in the dashboard's **Email Templates** section.
+- Send new emails through [NotificationsService](apps/backend/src/notifications/notifications.service.ts) so delivery uses the saved template. Define the personalization fields and supply their values at send time. Use sample values in previews and mark essential fields, such as recovery or marking links, as required.
+- Verify that each new template can be previewed and saved, and that outgoing emails use the saved edits.
+
 ## Date format
 
 - Display all user-facing dates in `DD/MM/YYYY` format with leading zeros, for example `05/02/2026`. Apply this consistently across screens, date controls, notifications, reports, and human-readable exports.

@@ -25,6 +25,7 @@ import {
   Activity,
   ClipboardList,
   Calendar,
+  Mail,
 } from 'lucide-react';
 import { UserRole } from '@ems/shared';
 
@@ -106,6 +107,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           { name: 'Exam Console', href: '/exams', icon: ClipboardList },
           { name: 'Marks Registry', href: '/marks', icon: FileSpreadsheet },
           { name: 'Student Requests', href: '/requests', icon: FileSpreadsheet },
+          { name: 'Email Templates', href: '/email-templates', icon: Mail },
           { name: 'System Backup', href: '/backup', icon: Database },
           { name: 'System Logs', href: '/logs', icon: Activity },
         ];
@@ -120,6 +122,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           { name: 'Exam Console', href: '/exams', icon: ClipboardList },
           { name: 'Marks Registry', href: '/marks', icon: FileSpreadsheet },
           { name: 'Student Requests', href: '/requests', icon: FileSpreadsheet },
+          { name: 'Email Templates', href: '/email-templates', icon: Mail },
         ];
       case UserRole.LECTURER:
         return [

@@ -75,7 +75,7 @@ export default function BackupPage() {
               Full System Data Export
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Exporting the database extracts data from all 17 tables (including users, course
+              Exporting the database extracts data from 18 tables (including users, course
               registrations, academic records, grades, and audit logs) into a single, structured
               JSON document. This document can be used by database administrators to restore state
               in emergencies.
@@ -133,7 +133,7 @@ export default function BackupPage() {
             </div>
             <div className="flex justify-between border-b border-border/60 pb-2.5">
               <span className="text-muted-foreground">Total Database Tables:</span>
-              <span className="text-foreground font-bold">17 tables</span>
+              <span className="text-foreground font-bold">18 tables</span>
             </div>
             <div className="flex justify-between border-b border-border/60 pb-2.5">
               <span className="text-muted-foreground">Audit Log Records:</span>

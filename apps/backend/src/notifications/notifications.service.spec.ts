@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from './notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailTemplatesService } from './email-templates.service';
+import { emailCatalog, EmailId } from './email-catalog';
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
@@ -17,6 +19,10 @@ describe('NotificationsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationsService,
+        {
+          provide: EmailTemplatesService,
+          useValue: { content: (id: EmailId) => emailCatalog[id].defaults },
+        },
         { provide: ConfigService, useValue: { get: jest.fn() } },
         {
           provide: PrismaService,
@@ -61,10 +67,10 @@ describe('NotificationsService', () => {
       });
 
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Sending results published notifications to 1 students'),
+        expect.stringContaining('Sending results notifications to 1 students'),
       );
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringMatching(/^\[SIMULATED EMAIL\] Results notification .*test@example\.com$/),
+        expect.stringMatching(/^\[SIMULATED EMAIL\] Results published .*test@example\.com$/),
       );
     });
   });
@@ -94,11 +100,11 @@ describe('NotificationsService', () => {
       });
 
       expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Sending registration window notifications to 1 students'),
+        expect.stringContaining('Sending registration notifications to 1 students'),
       );
       expect(loggerSpy).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^\[SIMULATED EMAIL\] Registration notification .*student2@example\.com$/,
+          /^\[SIMULATED EMAIL\] Registration window open .*student2@example\.com$/,
         ),
       );
     });

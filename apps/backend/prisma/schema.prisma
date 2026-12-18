@@ -8,6 +8,14 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model EmailTemplate {
+  id         String @id
+  content    Json
+  revision   Int    @default(1)
+
+  @@map("email_templates")
+}
+
 model Role {
   role_id    Int       @id @default(autoincrement())
   role_name  String    @unique @db.VarChar(50)

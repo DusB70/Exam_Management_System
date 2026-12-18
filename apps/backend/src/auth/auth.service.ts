@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { LoginDto, ForgotPasswordDto, ResetPasswordDto } from './dtos/auth.dto';
 import { UserRole } from '@ems/shared';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AuthService {
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async login(loginDto: LoginDto) {
@@ -207,10 +209,16 @@ export class AuthService {
       },
     );
 
-    // Mock Email Delivery: Log in terminal for development
-    const recoveryLink = `http://localhost:3000/reset-password?token=${resetToken}`;
-    this.logger.log(
-      `\n========================================\n[MAIL MOCK] Password Recovery Link for ${email}:\n${recoveryLink}\n========================================`,
+    const origin =
+      this.configService.get<string>('FRONTEND_URL') ||
+      this.configService.get<string>('CORS_ORIGIN') ||
+      'http://localhost:3000';
+    const recoveryLink = new URL('/reset-password', origin);
+    recoveryLink.searchParams.set('token', resetToken);
+    void this.notifications.sendPasswordRecoveryEmail(
+      user.email,
+      user.full_name,
+      recoveryLink.href,
     );
 
     return { message: 'Password recovery email sent if user exists.' };
