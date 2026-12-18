@@ -1,7 +1,6 @@
 'use client';
 
 import AuthPanel from '../AuthPanel';
-import LoadingScreen from '@/components/ui/loading-screen';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -150,7 +149,13 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<LoadingScreen />}>
+    <Suspense
+      fallback={
+        <p className="login-caption" role="status">
+          Loading reset form…
+        </p>
+      }
+    >
       <ResetPasswordForm />
     </Suspense>
   );

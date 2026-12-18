@@ -67,7 +67,6 @@
 .login-panel form {
   text-align: left;
   margin-top: 24px;
-  animation: enter 0.65s 0.12s both;
 }
 .login-panel label,
 .password-row a,
@@ -142,7 +141,6 @@
   margin-top: 24px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-  animation: enter 0.65s 0.22s both;
 }
 .shortcuts p {
   margin: 5px 0 14px;
@@ -182,5 +180,33 @@
   .shortcuts button {
     font-size: 12px;
     gap: 4px;
+  }
+}
+
+/* The photo columns stay anchored to the viewport as the panel changes height. */
+.login-page .public-photos {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+.auth-viewport {
+  overflow: clip;
+  overflow-clip-margin: 8px;
+  transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.auth-content,
+.auth-form {
+  display: flow-root;
+}
+.auth-form {
+  animation: auth-arrive 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.login-page:has(.campus-intro) .auth-form {
+  animation-play-state: paused;
+}
+@keyframes auth-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }

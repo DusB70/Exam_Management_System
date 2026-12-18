@@ -1,12 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import PhotoWall from './PhotoWall';
 
 export default function Hero() {
   return (
     <section id="home" className="ems-hero">
-      <PhotoWall />
       <div className="hero-copy">
         <Image src="/images/logo.webp" alt="" width={90} height={115} priority />
         <p>Rajarata University of Sri Lanka</p>

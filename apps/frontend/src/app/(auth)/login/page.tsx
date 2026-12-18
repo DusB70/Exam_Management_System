@@ -97,7 +97,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthPanel login submitting={isSubmitting}>
+    <AuthPanel submitting={isSubmitting}>
       <h1>
         Account <em>Sign In</em>
       </h1>

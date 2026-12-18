@@ -1,4 +1,6 @@
 .ems-home {
+  position: relative;
+  isolation: isolate;
   --paper: #f5f8fc;
   --ink: #141c2d;
   --accent: #933044;
@@ -166,6 +168,17 @@
 .wall-control:hover {
   transform: translateY(-3px);
   box-shadow: 0 9px 20px #10294a24;
+}
+.public-photos {
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(100svh, 710px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.public-photos .wall-control {
+  pointer-events: auto;
+  z-index: 2;
 }
 .ems-hero {
   position: relative;
