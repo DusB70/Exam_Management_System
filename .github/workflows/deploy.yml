@@ -1,0 +1,67 @@
+name: Notify production deployment
+
+on:
+  push:
+    branches: [Main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy-notification
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/Main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Send signed deployment notification with retries
+        env:
+          WEBHOOK_SECRET: ${{ secrets.EMS_DEPLOY_WEBHOOK_SECRET }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          const { createHmac } = require('node:crypto');
+          const secret = process.env.WEBHOOK_SECRET;
+          if (!secret) throw new Error('EMS_DEPLOY_WEBHOOK_SECRET is missing');
+          const body = JSON.stringify({
+            repository: { full_name: process.env.GITHUB_REPOSITORY },
+            ref: process.env.GITHUB_REF,
+            after: process.env.GITHUB_SHA,
+            deleted: false,
+          });
+          const signature = createHmac('sha256', secret).update(body).digest('hex');
+          async function notify() {
+            for (let attempt = 1; attempt <= 10; attempt++) {
+              try {
+                const response = await fetch('https://ems.tec.rjt.ac.lk/github/deploy', {
+                  method: 'POST',
+                  headers: {
+                    'content-type': 'application/json',
+                    'x-github-event': 'push',
+                    'x-hub-signature-256': 'sha256=' + signature,
+                  },
+                  body,
+                  signal: AbortSignal.timeout(15000),
+                });
+                if (response.status === 202) {
+                  console.log('Production server accepted the deployment request.');
+                  return;
+                }
+                console.error('Attempt ' + attempt + ' returned HTTP ' + response.status);
+                if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+                  throw new Error('Non-retryable response');
+                }
+              } catch (error) {
+                if (error.message === 'Non-retryable response') throw error;
+                console.error('Attempt ' + attempt + ' could not connect to production.');
+              }
+              if (attempt < 10) await new Promise(resolve => setTimeout(resolve, 30000));
+            }
+            throw new Error('Production did not accept the deployment request after 10 attempts');
+          }
+          notify().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
