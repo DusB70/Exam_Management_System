@@ -11,8 +11,12 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🚀 Seeding Student Accounts and 1-1 Semester Registrations...');
 
+  const { DEMO_STUDENT_PASSWORD } = process.env;
+  if (!DEMO_STUDENT_PASSWORD) {
+    throw new Error('Set DEMO_STUDENT_PASSWORD before seeding demo student accounts.');
+  }
   const SALT_ROUNDS = 10;
-  const passwordHash = await bcrypt.hash('StudentPassword123', SALT_ROUNDS);
+  const passwordHash = await bcrypt.hash(DEMO_STUDENT_PASSWORD, SALT_ROUNDS);
 
   // 1. Get the degree records used by the bulk-assignment test students.
   const degrees = await prisma.degree.findMany({
@@ -283,7 +287,7 @@ async function main() {
 
   // 7. Verify Demo Lecturer Account & Course Assignments
   const demoLecturer = await prisma.lecturer.findFirst({
-    where: { user: { email: 'thanushanga@gmail.com' } },
+    where: { user: { email: 'lecturer@ems.com' } },
     include: { user: true },
   });
 

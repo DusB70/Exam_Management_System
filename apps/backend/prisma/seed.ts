@@ -29,6 +29,21 @@ async function main() {
     return;
   }
 
+  const {
+    DEMO_ADMIN_PASSWORD,
+    DEMO_STAFF_PASSWORD,
+    DEMO_LECTURER_PASSWORD,
+    DEMO_STUDENT_PASSWORD,
+  } = process.env;
+  if (
+    !DEMO_ADMIN_PASSWORD ||
+    !DEMO_STAFF_PASSWORD ||
+    !DEMO_LECTURER_PASSWORD ||
+    !DEMO_STUDENT_PASSWORD
+  ) {
+    throw new Error('Set the four DEMO_*_PASSWORD variables before seeding demo accounts.');
+  }
+
   // ─── 1. Roles ────────────────────────────────────────────────────────────
   const roles = [
     { role_id: 1, role_name: 'Administrator' },
@@ -167,7 +182,7 @@ async function main() {
   const SALT_ROUNDS = 10;
 
   // Admin
-  const adminHash = await bcrypt.hash('AdminPassword123', SALT_ROUNDS);
+  const adminHash = await bcrypt.hash(DEMO_ADMIN_PASSWORD, SALT_ROUNDS);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@ems.com' },
     update: process.env.RESET_ADMIN_PASSWORD === 'true' ? { password_hash: adminHash } : {},
@@ -187,7 +202,7 @@ async function main() {
   console.log(`✅ Admin user seeded (id: ${admin.user_id})`);
 
   // Exam Division Staff
-  const staffHash = await bcrypt.hash('StaffPassword123', SALT_ROUNDS);
+  const staffHash = await bcrypt.hash(DEMO_STAFF_PASSWORD, SALT_ROUNDS);
   const staff = await prisma.user.upsert({
     where: { email: 'staff@ems.com' },
     update: { password_hash: staffHash },
@@ -207,14 +222,14 @@ async function main() {
   console.log(`✅ Staff user seeded (id: ${staff.user_id})`);
 
   // Lecturer
-  const lecturerHash = await bcrypt.hash('LecturerPassword123', SALT_ROUNDS);
+  const lecturerHash = await bcrypt.hash(DEMO_LECTURER_PASSWORD, SALT_ROUNDS);
   const lecturer = await prisma.user.upsert({
-    where: { email: 'thanushanga@gmail.com' },
+    where: { email: 'lecturer@ems.com' },
     update: { password_hash: lecturerHash },
     create: {
       full_name: 'Demo Lecturer',
       name_with_initials: 'D. Lecturer',
-      email: 'thanushanga@gmail.com',
+      email: 'lecturer@ems.com',
       password_hash: lecturerHash,
       role_id: 3,
       is_active: true,
@@ -239,7 +254,7 @@ async function main() {
   console.log(`✅ Lecturer user seeded (id: ${lecturer.user_id})`);
 
   // Student
-  const studentHash = await bcrypt.hash('StudentPassword123', SALT_ROUNDS);
+  const studentHash = await bcrypt.hash(DEMO_STUDENT_PASSWORD, SALT_ROUNDS);
   const student = await prisma.user.upsert({
     where: { email: 'student@ems.com' },
     update: { password_hash: studentHash },
@@ -272,11 +287,7 @@ async function main() {
   });
   console.log(`✅ Student user seeded (id: ${student.user_id})`);
 
-  console.log('\n🎉 Seed complete! You can now log in with:');
-  console.log('   Admin    → admin@ems.com / AdminPassword123');
-  console.log('   Staff    → staff@ems.com / StaffPassword123');
-  console.log('   Lecturer → thanushanga@gmail.com / LecturerPassword123');
-  console.log('   Student  → student@ems.com / StudentPassword123');
+  console.log('\n🎉 Seed complete. Demo account passwords are set in the environment.');
 }
 
 main()
